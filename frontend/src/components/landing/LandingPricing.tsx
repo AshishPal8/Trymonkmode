@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { Award, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AuthModal } from "@/components/auth/AuthModal";
+import { useUserStore } from "@/stores/userStore";
+import { useRouter } from "next/navigation";
 import { formatRupees, PAYMENTS_LIVE, PLANS, YEARLY_SAVING_PCT, type Plan } from "@/lib/plans";
 
 type Billing = "monthly" | "yearly";
@@ -78,7 +80,11 @@ interface LandingPricingProps {
 export function LandingPricing({ onOpenAuth }: LandingPricingProps) {
   const [billing, setBilling] = useState<Billing>("yearly");
   const [ownAuthOpen, setOwnAuthOpen] = useState(false);
+  const isSignedIn = useUserStore((s) => s.isAuthenticated);
   const openSignup = () => (onOpenAuth ? onOpenAuth("signup") : setOwnAuthOpen(true));
+  // Signed in: straight to checkout inside the app. Otherwise sign up first.
+  const router = useRouter();
+  const getPro = () => (isSignedIn ? router.push("/app?upgrade=1") : openSignup());
 
   return (
     <section id="pricing" className="py-24 max-w-5xl mx-auto px-4 sm:px-6 border-t border-slate-200/60">
@@ -113,7 +119,7 @@ export function LandingPricing({ onOpenAuth }: LandingPricingProps) {
         <PlanCard
           plan={proFor(billing)}
           cta={PAYMENTS_LIVE ? "Get Pro" : "Start free · Pro launching soon"}
-          onCta={openSignup}
+          onCta={PAYMENTS_LIVE ? getPro : openSignup}
         />
       </div>
 

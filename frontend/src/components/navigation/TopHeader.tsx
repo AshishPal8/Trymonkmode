@@ -12,6 +12,7 @@ import {
   Moon,
   Award,
   Settings,
+  Crown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,9 +25,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "../ui/UserAvatar";
 import { NotificationBell } from "./NotificationBell";
+import { useBillingStore } from "@/stores/billingStore";
 
 export function TopHeader() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const openUpgrade = useBillingStore((s) => s.openUpgrade);
   const { user, activeModule, logout, openQuickAdd, openProfileModal } =
     useApp();
   const { theme, setTheme } = useTheme();
@@ -104,6 +107,14 @@ export function TopHeader() {
 
       {/* Right: Actions */}
       <div className="flex items-center gap-2 sm:gap-3">
+        {/* Upgrade (free plan only) */}
+        {user.planTier === "free" && (
+          <Button onClick={openUpgrade} size="sm" variant="outline" className="hidden sm:flex rounded-xl text-xs font-semibold gap-1.5">
+            <Crown className="w-3.5 h-3.5 text-primary" />
+            Upgrade
+          </Button>
+        )}
+
         {/* Quick Add Button */}
         <Button
           onClick={openQuickAdd}

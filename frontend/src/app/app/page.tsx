@@ -37,6 +37,8 @@ import type { ActiveModuleId } from "@/lib/types";
 import { soundFX } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Bell, X as CloseIcon } from "lucide-react";
+import { UpgradeModal } from "@/components/billing/UpgradeModal";
+import { useBillingStore } from "@/stores/billingStore";
 
 const NOTIFICATION_MODULES = new Set<string>(["tasks", "calendar", "habits", "leaderboard", "challenges", "groups", "pomodoro"]);
 
@@ -103,6 +105,13 @@ function MainAppShell() {
     const params = new URLSearchParams(window.location.search);
     const moduleId = params.get("module");
     const notifAction = params.get("notifAction");
+    // From the pricing page: /app?upgrade=1
+    if (params.get("upgrade") === "1") {
+      useBillingStore.getState().openUpgrade();
+      params.delete("upgrade");
+      const rest = params.toString();
+      window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+    }
     if (!moduleId && !notifAction) return;
 
     if (moduleId && NOTIFICATION_MODULES.has(moduleId)) {
@@ -274,6 +283,9 @@ function MainAppShell() {
 
       {/* 5. User Profile & Preferences Settings Modal */}
       <UserProfileModal />
+
+      {/* Upgrade to Pro (Razorpay checkout) */}
+      <UpgradeModal />
     </div>
   );
 }

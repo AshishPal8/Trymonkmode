@@ -373,6 +373,14 @@ export const groupsApi = {
   joinRoom: (id: number, roomId: number) => api.post(`/groups/${id}/rooms/${roomId}/join`),
 };
 
+export const billingApi = {
+  config: () => api.get("/billing/config"),
+  me: () => api.get("/billing/me"),
+  subscribe: (planId: "pro_monthly" | "pro_yearly") => api.post("/billing/subscribe", { planId }),
+  verify: (input: { paymentId: string; subscriptionId: string; signature: string }) => api.post("/billing/verify", input),
+  cancel: () => api.post("/billing/cancel"),
+};
+
 export const focusApi = {
   getSessions: (days = 90) => api.get("/focus/sessions", { params: { days } }),
   createSession: (input: {

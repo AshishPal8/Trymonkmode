@@ -5,6 +5,7 @@ import { db } from "../config/db.js";
 import { users, userPlans } from "../db/schema.js";
 import { eq } from "drizzle-orm";
 import { cacheAuthUser, getCachedAuthUser, type AuthUser } from "./authCache.js";
+import { effectivePlanTier } from "../modules/billing/billing.plans.js";
 
 /** Only the fields routes use. Throws if the account no longer exists. */
 async function loadAuthUser(userId: number): Promise<AuthUser> {
@@ -15,6 +16,8 @@ async function loadAuthUser(userId: number): Promise<AuthUser> {
       role: users.role,
       name: users.name,
       planTier: userPlans.planTier,
+      planStatus: userPlans.planStatus,
+      planExpiresAt: userPlans.planExpiresAt,
     })
     .from(users)
     .leftJoin(userPlans, eq(userPlans.userId, users.id))
@@ -22,7 +25,9 @@ async function loadAuthUser(userId: number): Promise<AuthUser> {
     .limit(1);
   if (!row) throw new UnauthorizedError("User account associated with this session no longer exists.");
 
-  const user = { ...row, planTier: row.planTier || "free" };
+  const { planStatus, planExpiresAt, ...rest } = row;
+  // Paid plans past their end date count as free (see billing.plans).
+  const user = { ...rest, planTier: effectivePlanTier(row.planTier, planStatus, planExpiresAt) };
   cacheAuthUser(user);
   return user;
 }

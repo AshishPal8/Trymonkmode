@@ -37,6 +37,7 @@ import { socialRoutes } from "./modules/social/social.route.js";
 import { challengeRoutes } from "./modules/challenges/challenge.route.js";
 import { achievementRoutes } from "./modules/achievements/achievement.route.js";
 import { groupRoutes } from "./modules/groups/group.route.js";
+import { billingRoutes, billingWebhook } from "./modules/billing/billing.route.js";
 
 export const app = express();
 
@@ -77,6 +78,8 @@ app.use(
 );
 
 app.use(cookieParser());
+// Razorpay webhook needs the raw body, so it goes before the JSON parser.
+app.post("/api/v1/billing/webhook", ...billingWebhook);
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
@@ -122,6 +125,7 @@ app.use("/api/v1/social", socialRoutes);
 app.use("/api/v1/challenges", challengeRoutes);
 app.use("/api/v1/achievements", heavyLimiter, achievementRoutes);
 app.use("/api/v1/groups", groupRoutes);
+app.use("/api/v1/billing", billingRoutes);
 
 app.use((_req, _res, next) => {
   next(new NotFoundError("The requested endpoint or resource does not exist."));

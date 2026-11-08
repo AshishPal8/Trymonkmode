@@ -253,6 +253,7 @@ export const useUserStore = create<UserStoreState>()(
               isCheckingAuth: false,
               user: {
                 name: u.name || "",
+                email: u.email || "",
                 avatar: u.avatar || "",
                 title: u.title || "-",
                 bio: u.bio || "",

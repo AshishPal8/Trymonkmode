@@ -18,3 +18,4 @@ export * from "./schemas/social.schema.js";
 export * from "./schemas/challenge.schema.js";
 export * from "./schemas/achievement.schema.js";
 export * from "./schemas/group.schema.js";
+export * from "./schemas/billing.schema.js";

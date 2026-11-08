@@ -24,6 +24,7 @@ import {
   Info,
   ChevronRight,
   Award,
+  Crown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { triggerCelebrationConfetti } from "@/lib/utils";
@@ -35,6 +36,7 @@ import { toast } from "@/components/ui/toast";
 import { requestAndRegisterFCMToken } from "@/lib/firebase";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { BadgeCollection } from "@/modules/achievements/BadgeCollection";
+import { BillingTab } from "@/components/billing/BillingTab";
 
 const OS_INSTRUCTIONS = [
   {
@@ -108,7 +110,7 @@ export function UserProfileModal() {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<
-    "profile" | "preferences" | "favorites" | "badges"
+    "profile" | "preferences" | "favorites" | "badges" | "plan"
   >("profile");
   const [selectedOs, setSelectedOs] = useState<string>("mac");
   const [name, setName] = useState(user.name);
@@ -259,6 +261,7 @@ export function UserProfileModal() {
             { value: "preferences", label: "Preferences", icon: <Sparkles className="w-3.5 h-3.5" /> },
             { value: "favorites", label: "Favorites", icon: <Star className="w-3.5 h-3.5" /> },
             { value: "badges", label: "Badges", icon: <Award className="w-3.5 h-3.5" /> },
+            { value: "plan", label: "Plan", icon: <Crown className="w-3.5 h-3.5" /> },
           ]}
         />
       </div>
@@ -655,6 +658,7 @@ export function UserProfileModal() {
         )}
 
         {activeTab === "badges" && <BadgeCollection />}
+        {activeTab === "plan" && <BillingTab />}
 
         {/* TAB 3: SIDEBAR FAVORITES (Using Unified Blue Theme) */}
         {activeTab === "favorites" && (
@@ -719,7 +723,7 @@ export function UserProfileModal() {
               Close
             </button>
 
-            {activeTab !== "badges" && (
+            {activeTab !== "badges" && activeTab !== "plan" && (
             <Button
               type="submit"
               disabled={isSaving}

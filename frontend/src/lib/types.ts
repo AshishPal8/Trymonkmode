@@ -33,6 +33,8 @@ export interface AppPageItem {
 
 export interface UserProfile {
   name: string;
+  /** Sign-in email (used to prefill checkout). */
+  email?: string;
   avatar: string;
   title: string;
   bio?: string;
@@ -574,4 +576,38 @@ export interface NewGroupInput {
   emoji: string;
   weeklyGoalMinutes: number;
   memberIds: number[];
+}
+
+// ─── Billing ─────────────────────────────────────────────────────────────────
+
+export type PaidPlanId = "pro_monthly" | "pro_yearly";
+
+export interface BillingConfig {
+  enabled: boolean;
+  plans: { id: PaidPlanId; name: string; price: number; period: "monthly" | "yearly" }[];
+}
+
+export interface BillingPayment {
+  id: string;
+  amount: number; // rupees
+  status: string;
+  method: string | null;
+  createdAt: string;
+}
+
+export interface MyBilling {
+  tier: string;
+  planId: PaidPlanId | null;
+  status: string | null;
+  periodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  payments: BillingPayment[];
+}
+
+export interface CheckoutSession {
+  subscriptionId: string;
+  keyId: string;
+  planId: PaidPlanId;
+  name: string;
+  amount: number;
 }

@@ -24,6 +24,7 @@ import {
 } from "../../utils/errors.js";
 import { env } from "../../config/env.js";
 import { generateUniqueUsername } from "../social/social.profile.service.js";
+import { effectivePlanTier } from "../billing/billing.plans.js";
 
 export interface GoogleProfile {
   id: string;
@@ -97,7 +98,7 @@ function shapeProfile(
     notifyEventReminders: settings.notifyEventReminders,
     notifyHabitReminders: settings.notifyHabitReminders,
     restDays: Array.isArray(settings.restDays) ? settings.restDays : [],
-    planTier: plan.planTier,
+    planTier: effectivePlanTier(plan.planTier, plan.planStatus, plan.planExpiresAt),
     planStatus: plan.planStatus,
     planExpiresAt: plan.planExpiresAt,
     favorites,

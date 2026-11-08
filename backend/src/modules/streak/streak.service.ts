@@ -13,6 +13,7 @@ import { addXp, XP } from "../../utils/xp.js";
 import { addToInbox } from "../notifications/notifications.service.js";
 import { computeStreak, type StreakResult } from "./streak.logic.js";
 import { scheduleAchievementCheck } from "../achievements/achievement.service.js";
+import { effectivePlanTier, isPaidTier } from "../billing/billing.plans.js";
 
 /** Free users get 1 repair a month, paid plans get 3. */
 const REPAIRS_PER_MONTH = { free: 1, paid: 3 };
@@ -40,6 +41,8 @@ async function loadStreakData(userId: number) {
         timezone: userSettings.timezone,
         restDays: userSettings.restDays,
         planTier: userPlans.planTier,
+        planStatus: userPlans.planStatus,
+        planExpiresAt: userPlans.planExpiresAt,
         storedStreak: users.streak,
       })
       .from(users)
@@ -68,7 +71,7 @@ async function loadStreakData(userId: number) {
     activeDays: new Set(activeDayRows.rows.map((r) => r.day)),
     repairs,
     restDays: Array.isArray(profile?.restDays) ? (profile.restDays as number[]) : [],
-    isPaid: !!profile?.planTier && profile.planTier !== "free",
+    isPaid: isPaidTier(effectivePlanTier(profile?.planTier, profile?.planStatus, profile?.planExpiresAt)),
     storedStreak: profile?.storedStreak ?? null,
   };
 }

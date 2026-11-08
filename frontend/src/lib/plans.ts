@@ -27,8 +27,11 @@ export const PRO_YEARLY_PRICE = 1499;
 /** 1 - 1499 / (199 × 12) ≈ 37% */
 export const YEARLY_SAVING_PCT = Math.round((1 - PRO_YEARLY_PRICE / (PRO_MONTHLY_PRICE * 12)) * 100);
 
-/** Payments aren't live yet: Pro buttons send people to sign up for free. */
-export const PAYMENTS_LIVE = false;
+/**
+ * Set NEXT_PUBLIC_PAYMENTS_LIVE=true (Vercel env) once Razorpay is live.
+ * Until then the public pricing page says Pro is launching soon.
+ */
+export const PAYMENTS_LIVE = process.env.NEXT_PUBLIC_PAYMENTS_LIVE === "true";
 
 export const PLANS: Plan[] = [
   {
