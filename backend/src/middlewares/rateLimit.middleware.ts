@@ -118,5 +118,15 @@ export const uploadLimiter = limiter("upload", { windowMs: 60 * MINUTE, limit: 3
 
 export const sendLimiter = limiter("send", { windowMs: 60 * MINUTE, limit: 20 });
 
+/** Starting, verifying and cancelling payments, per user. */
+export const billingLimiter = limiter("billing", { windowMs: 60 * MINUTE, limit: 30 });
+
+/** Razorpay webhook: generous (retries come in bursts), but not unlimited. */
+export const webhookLimiter = limiter("webhook", {
+  windowMs: MINUTE,
+  limit: 300,
+  keyGenerator: (req) => `webhook:${edgeIp(req)}`,
+});
+
 /** Friend requests, invites, groups, focus rooms. */
 export const socialLimiter = limiter("social", { windowMs: 60 * MINUTE, limit: 40 });
