@@ -35,9 +35,8 @@ export const useBookmarksStore = create<BookmarksStoreState>()(
 
         bookmarksApi
           .createBookmark({
-            title: bm.title,
+            title: bm.title || undefined,
             url: bm.url,
-            category: bm.category,
             description: bm.notes,
             tags: bm.tags,
             isPinned: bm.isFavorite,
@@ -46,9 +45,15 @@ export const useBookmarksStore = create<BookmarksStoreState>()(
           // and deletes right after creating reach the right row.
           .then((res) => {
             const sid = serverIdFrom(res);
+            const saved = res?.data?.data;
             if (sid) {
+              // Also take what the server worked out: title, category and preview picture.
               set((state) => ({
-                bookmarks: state.bookmarks.map((x) => (x.id === newBm.id ? { ...x, id: sid } : x)),
+                bookmarks: state.bookmarks.map((x) =>
+                  x.id === newBm.id
+                    ? { ...x, id: sid, title: saved?.title || x.title, category: saved?.category || x.category, image: saved?.image ?? null }
+                    : x,
+                ),
               }));
             }
             return res;

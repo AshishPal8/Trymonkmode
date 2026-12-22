@@ -15,13 +15,17 @@ import {
   Globe,
   Bookmark,
   Search,
-  X,
+  Sparkles,
 } from "lucide-react";
 import { formatDatePretty } from "@/lib/utils";
 import { BookmarkItem } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
+import { MoreMenu } from "@/components/layout/MoreMenu";
+import { PageToolbar, ToolbarButton, TOOLBAR_CONTROL } from "@/components/layout/PageToolbar";
+import { OrganizeResourcesModal, ResourceAiNotesBlock } from "./ResourceAi";
 import { CustomSelect } from "@/components/ui/select";
+import { categoryFromUrl, hostOf, previewImage } from "./linkPreview";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 
@@ -34,6 +38,7 @@ export function BookmarksView() {
     deleteBookmark,
   } = useApp();
 
+  const [showOrganize, setShowOrganize] = useState(false);
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
@@ -41,12 +46,10 @@ export function BookmarksView() {
   // New Bookmark State
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
-  const [category, setCategory] = useState<BookmarkItem["category"]>("GitHub");
-  const [type, setType] = useState<BookmarkItem["type"]>("repo");
-  const [tags, setTags] = useState("#Architecture");
   const [notes, setNotes] = useState("");
 
-  const categories = ["all", "GitHub", "Books", "Articles", "YouTube", "Tools"];
+  // Filter by the categories the user actually has.
+  const categories = ["all", ...new Set(bookmarks.map((b) => b.category))];
 
   const filteredBookmarks = bookmarks.filter((bm) => {
     if (activeCategory !== "all" && bm.category !== activeCategory)
@@ -55,8 +58,8 @@ export function BookmarksView() {
       const q = searchQuery.toLowerCase();
       return (
         bm.title.toLowerCase().includes(q) ||
-        bm.notes?.toLowerCase().includes(q) ||
-        bm.tags.some((t) => t.toLowerCase().includes(q))
+        bm.url.toLowerCase().includes(q) ||
+        bm.notes?.toLowerCase().includes(q)
       );
     }
     return true;
@@ -64,14 +67,17 @@ export function BookmarksView() {
 
   const handleCreateBookmark = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !url.trim()) return;
+    const link = url.trim();
+    if (!link) return;
+    const category = categoryFromUrl(link);
 
+    // Title is optional: left empty, the server fills in the page's own title.
     addBookmark({
       title: title.trim(),
-      url: url.trim(),
+      url: link,
       category,
-      type,
-      tags: tags.split(" ").filter((t) => t.startsWith("#") || t.length > 0),
+      type: category === "YouTube" ? "video" : category === "GitHub" ? "repo" : "link",
+      tags: [],
       notes: notes.trim() || undefined,
       isFavorite: false,
       isRead: false,
@@ -86,7 +92,7 @@ export function BookmarksView() {
   const getCategoryIcon = (cat: BookmarkItem["category"]) => {
     switch (cat) {
       case "GitHub":
-        return <Code2 className="w-4 h-4 text-[#0052FF]" />;
+        return <Code2 className="w-4 h-4 text-primary" />;
       case "YouTube":
         return <Video className="w-4 h-4 text-rose-500" />;
       case "Books":
@@ -100,54 +106,33 @@ export function BookmarksView() {
 
   return (
     <ModuleContainer>
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            Resources & Vault
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Curate GitHub repos, technical whitepapers, YouTube tutorials, and
-            architectural blueprints
-          </p>
-        </div>
-
-        <Button
-          onClick={() => setShowAddModal(true)}
-          className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl px-4 py-2 shadow-sm transition transform active:scale-95 cursor-pointer flex items-center gap-1.5"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Save Resource</span>
-        </Button>
-      </div>
-
-      {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex p-1 ios-card rounded-2xl bg-card border border-border overflow-x-auto">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize whitespace-nowrap transition cursor-pointer ${
-                activeCategory === cat
-                  ? "bg-[#0052FF] text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        <Input
-          leftIcon={<Search className="w-3.5 h-3.5" />}
-          placeholder="Search resources & tags..."
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onClear={() => setSearchQuery("")}
-          containerClassName="w-full sm:w-64"
-        />
-      </div>
+      <PageToolbar
+        title="Resources"
+        subtitle="Links, videos and books worth keeping."
+        left={
+          <>
+            <CustomSelect
+              className={`${TOOLBAR_CONTROL} w-28 sm:w-36 shrink-0`}
+              value={activeCategory}
+              onChange={setActiveCategory}
+              options={categories.map((cat) => ({ value: cat, label: cat === "all" ? "All" : cat }))}
+            />
+            <Input
+              leftIcon={<Search className="w-3.5 h-3.5" />}
+              placeholder="Search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onClear={() => setSearchQuery("")}
+              containerClassName="flex-1 min-w-0 sm:max-w-64"
+              className={`${TOOLBAR_CONTROL} py-0`}
+            />
+          </>
+        }
+      >
+        <MoreMenu items={[{ label: "Ask AI · Organise", icon: <Sparkles className="w-4 h-4 text-primary" />, onSelect: () => setShowOrganize(true) }]} />
+        <ToolbarButton icon={<Plus className="w-3.5 h-3.5" />} label="Save resource" onClick={() => setShowAddModal(true)} />
+      </PageToolbar>
+      <OrganizeResourcesModal isOpen={showOrganize} onClose={() => setShowOrganize(false)} bookmarks={bookmarks} />
 
       {/* Bookmarks Grid */}
       {filteredBookmarks.length === 0 ? (
@@ -167,7 +152,7 @@ export function BookmarksView() {
           <Button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl px-4 py-2 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+            className="bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl px-4 py-2 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Resource</span>
@@ -178,9 +163,10 @@ export function BookmarksView() {
           {filteredBookmarks.map((bm) => (
             <div
               key={bm.id}
-              className="ios-card rounded-3xl p-5 space-y-3 relative flex flex-col justify-between"
+              className="ios-card rounded-3xl p-5 space-y-3 relative flex flex-col justify-between overflow-hidden"
             >
               <div className="space-y-2.5">
+                <PreviewImage bm={bm} />
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="p-2 rounded-xl bg-muted">
@@ -216,9 +202,9 @@ export function BookmarksView() {
                     href={bm.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-sm sm:text-base font-bold text-card-foreground hover:text-[#0052FF] transition flex items-center gap-1.5 group"
+                    className="text-sm sm:text-base font-bold text-card-foreground hover:text-primary transition flex items-center gap-1.5 group"
                   >
-                    <span className="truncate">{bm.title}</span>
+                    <span className="truncate">{bm.title || hostOf(bm.url)}</span>
                     <ExternalLink className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition shrink-0" />
                   </a>
 
@@ -229,19 +215,8 @@ export function BookmarksView() {
                   )}
                 </div>
 
-                {/* Tags */}
-                {bm.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {bm.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="text-[10px] px-2 py-0.5 rounded-full bg-muted font-mono text-muted-foreground"
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
+                <ResourceAiNotesBlock bookmark={bm} />
+
               </div>
 
               {/* Card Footer */}
@@ -269,98 +244,39 @@ export function BookmarksView() {
       <Modal
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
-        title="Save Resource to Vault"
-        description="Bookmark high-leverage tools, repositories, books, and articles."
+        title="Save a link"
         icon={<Bookmark className="w-4 h-4" />}
-        topAccentColor="#0052FF"
+        topAccentColor="var(--primary)"
         maxWidth="md"
       >
         <form onSubmit={handleCreateBookmark} className="space-y-3.5 pt-1">
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">
-              Title *
-            </label>
-            <Input
-              type="text"
-              required
-              placeholder="e.g. System Design Primer"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">
-              URL *
-            </label>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1">Link</label>
             <Input
               type="url"
               required
-              placeholder="https://github.com/..."
+              autoFocus
+              placeholder="Paste a link: YouTube, article, GitHub…"
               value={url}
               onChange={(e) => setUrl(e.target.value)}
-              className="font-mono"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                Category
-              </label>
-              <CustomSelect
-                value={category}
-                onChange={(val) => setCategory(val as BookmarkItem["category"])}
-                options={[
-                  { value: "GitHub", label: "GitHub" },
-                  { value: "Books", label: "Books" },
-                  { value: "Articles", label: "Articles" },
-                  { value: "YouTube", label: "YouTube" },
-                  { value: "Tools", label: "Tools" },
-                ]}
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                Type
-              </label>
-              <CustomSelect
-                value={type}
-                onChange={(val) => setType(val as BookmarkItem["type"])}
-                options={[
-                  { value: "repo", label: "Repository" },
-                  { value: "book", label: "Book" },
-                  { value: "article", label: "Article" },
-                  { value: "video", label: "Video" },
-                  { value: "tool", label: "Tool" },
-                ]}
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">
-              Tags
-            </label>
-            <Input
-              type="text"
-              placeholder="#Architecture #Distributed"
-              value={tags}
-              onChange={(e) => setTags(e.target.value)}
             />
           </div>
 
           <div>
+            <label className="block text-xs font-semibold text-muted-foreground mb-1">Title (optional)</label>
+            <Input type="text" maxLength={255} placeholder="We'll use the page's title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </div>
+
+          <div>
             <label className="block text-xs font-semibold text-muted-foreground mb-1">
-              Personal Notes
+              Notes (optional)
             </label>
             <textarea
               rows={2}
-              placeholder="Why is this resource valuable? Key takeaways..."
+              placeholder="Why save it?"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-muted/50 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-[#0052FF] text-foreground transition resize-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-muted/50 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary text-foreground transition resize-none"
             />
           </div>
 
@@ -374,13 +290,26 @@ export function BookmarksView() {
             </button>
             <Button
               type="submit"
-              className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl px-5 py-2 shadow-sm cursor-pointer"
+              className="bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl px-5 py-2 shadow-sm cursor-pointer"
             >
-              Save Resource
+              Save
             </Button>
           </div>
         </form>
       </Modal>
     </ModuleContainer>
+  );
+}
+
+/** The link's preview picture, if it has one. Hidden if the picture fails to load. */
+function PreviewImage({ bm }: { bm: BookmarkItem }) {
+  const src = previewImage(bm);
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return (
+    <a href={bm.url} target="_blank" rel="noreferrer" className="block -mx-5 -mt-5 mb-1 aspect-video bg-muted overflow-hidden">
+      {/* eslint-disable-next-line @next/next/no-img-element -- pictures come from any site */}
+      <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="w-full h-full object-cover" />
+    </a>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Caveat, Kalam } from "next/font/google";
 import "./globals.css";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -86,7 +87,8 @@ export default function RootLayout({
                 }
                 // Prevent dragging of any images globally
                 document.addEventListener('dragstart', function(e) {
-                  if (e.target && ((e.target as any).tagName === 'IMG' || (e.target as any).tagName === 'PICTURE' || (e.target as any).tagName === 'SVG' || (e.target as any).closest('img'))) {
+                  var el = e.target;
+                  if (el && (el.tagName === 'IMG' || el.tagName === 'PICTURE' || el.tagName === 'SVG' || (el.closest && el.closest('img')))) {
                     e.preventDefault();
                     return false;
                   }
@@ -97,7 +99,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col bg-background text-foreground transition-colors duration-200">
-        {children}
+        <TooltipProvider>{children}</TooltipProvider>
       </body>
     </html>
   );

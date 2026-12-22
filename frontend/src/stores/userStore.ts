@@ -1,3 +1,4 @@
+import { ACCENT_STORAGE_KEY, DEFAULT_ACCENT, applyAccent, isAccentId, type AccentId } from "@/lib/themes";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { createEncryptedStorage } from "@/lib/encryptedStorage";
@@ -40,10 +41,18 @@ export interface UserStoreState {
   setIsAuthenticated: (val: boolean) => void;
   theme: ThemeMode;
   setTheme: (theme: ThemeMode, syncBackend?: boolean) => void;
+  /** App accent colour (Pro). Saved to the server unless syncBackend is false. */
+  setAccent: (accent: AccentId, syncBackend?: boolean) => void;
   toggleTheme: () => void;
   login: (user?: string, pass?: string) => boolean;
   logout: () => void;
-  syncWithBackend: () => Promise<void>;
+  /**
+   * Loads the signed-in user from the server. Calls made while one is running
+   * share it. With `ifStale`, skipped if it ran in the last minute (public pages).
+   */
+  syncWithBackend: (options?: { ifStale?: boolean }) => Promise<void>;
+  /** Internal: the actual /auth/me request. Use syncWithBackend. */
+  loadProfileFromServer: () => Promise<void>;
 
   user: UserProfile;
   setUser: (user: UserProfile) => void;
@@ -51,6 +60,14 @@ export interface UserStoreState {
   toggleFavorite: (moduleId: ActiveModuleId) => void;
   addXP: (amount: number) => void;
 }
+
+/** One /auth/me at a time, and public pages reuse a result from the last minute. */
+let syncInFlight: Promise<void> | null = null;
+let lastSyncAt = 0;
+const SYNC_FRESH_MS = 60_000;
+
+/** Set on logout, so /app goes to the plain home page instead of opening login again. */
+export const LOGGED_OUT_FLAG = "trymonk_logged_out";
 
 export const useUserStore = create<UserStoreState>()(
   persist(
@@ -84,6 +101,19 @@ export const useUserStore = create<UserStoreState>()(
           usersApi.updateProfile({ theme: themeMode }).catch(() => {});
         }
       },
+      setAccent: (accent, syncBackend = true) => {
+        set((state) => ({ user: { ...state.user, accent } }));
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(ACCENT_STORAGE_KEY, accent);
+          } catch {}
+          // Only the app is themed; the public pages keep the brand blue.
+          if (window.location.pathname.startsWith("/app")) applyAccent(accent);
+        }
+        if (syncBackend) {
+          usersApi.updateProfile({ accent }).catch(() => {});
+        }
+      },
       toggleTheme: () => {
         const next = get().theme === "dark" ? "light" : "dark";
         get().setTheme(next, true);
@@ -113,6 +143,8 @@ export const useUserStore = create<UserStoreState>()(
           localStorage.removeItem("trymonk_access_token");
           localStorage.removeItem("trymonk_refresh_token");
           localStorage.removeItem("trymonk_user_store");
+          localStorage.removeItem(ACCENT_STORAGE_KEY);
+          sessionStorage.setItem(LOGGED_OUT_FLAG, "1");
         }
 
         await unregisterFCMDeviceToken();
@@ -188,7 +220,8 @@ export const useUserStore = create<UserStoreState>()(
 
         if (newXP >= newTarget) {
           newLevel += 1;
-          newTarget = Math.floor(1000 * Math.pow(1.3, newLevel - 1));
+          // Each level needs 30% more XP than the last (same rule as the server).
+          newTarget = newTarget + Math.floor(1000 * Math.pow(1.3, newLevel - 1));
           soundFX.playCheckSound();
           triggerCelebrationConfetti();
           toast.success(`Level Up! You reached Level ${newLevel}`);
@@ -204,7 +237,18 @@ export const useUserStore = create<UserStoreState>()(
         });
       },
 
-      syncWithBackend: async () => {
+      syncWithBackend: ({ ifStale = false } = {}) => {
+        if (ifStale && Date.now() - lastSyncAt < SYNC_FRESH_MS) return Promise.resolve();
+        syncInFlight ??= get()
+          .loadProfileFromServer()
+          .finally(() => {
+            syncInFlight = null;
+            lastSyncAt = Date.now();
+          });
+        return syncInFlight;
+      },
+
+      loadProfileFromServer: async () => {
         try {
           const profileRes = await authApi.getMe().catch(() => null);
           if (profileRes?.data?.data) {
@@ -217,7 +261,8 @@ export const useUserStore = create<UserStoreState>()(
             const clientTz = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'UTC';
             const userTz = u.timezone && u.timezone !== 'UTC' ? u.timezone : clientTz;
 
-            if (!u.timezone || u.timezone === 'UTC') {
+            // Save the browser's timezone once (skip when it is UTC too: nothing would change).
+            if ((!u.timezone || u.timezone === 'UTC') && clientTz !== 'UTC') {
               usersApi.updateProfile({ timezone: clientTz }).catch(() => {});
             }
 
@@ -226,6 +271,7 @@ export const useUserStore = create<UserStoreState>()(
               isCheckingAuth: false,
               user: {
                 name: u.name || "",
+                email: u.email || "",
                 avatar: u.avatar || "",
                 title: u.title || "-",
                 bio: u.bio || "",
@@ -242,11 +288,16 @@ export const useUserStore = create<UserStoreState>()(
                 restDays: Array.isArray(u.restDays) ? u.restDays : [],
                 role: u.role || "user",
                 planTier: u.planTier || "free",
+                accent: isAccentId(u.accent) ? u.accent : DEFAULT_ACCENT,
+                avatarFrame: u.avatarFrame || "none",
+                weeklyFocusGoalMinutes: u.weeklyFocusGoalMinutes ?? null,
+                calendarFeedToken: u.calendarFeedToken ?? null,
                 level: u.level || 1,
                 xp: u.xp || 0,
-                xpToNextLevel: Math.floor(
-                  1000 * Math.pow(1.3, (u.level || 1) - 1),
-                ),
+                // The server works the level out from XP (total XP needed for the next level).
+                xpToNextLevel: u.nextLevelXp ?? Math.floor(1000 * Math.pow(1.3, (u.level || 1) - 1)),
+                levelStartXp: u.levelStartXp ?? 0,
+                pomodoro: u.pomodoro,
                 streak: u.streak || 0,
                 joinedDate: u.createdAt
                   ? new Date(u.createdAt).toLocaleDateString("en-US", {
@@ -278,6 +329,10 @@ export const useUserStore = create<UserStoreState>()(
     {
       name: "trymonk_user_store",
       storage: createEncryptedStorage(),
+      // "Checking sign-in" always starts fresh on page load: a saved `false`
+      // made /app send people away before their session was checked.
+      partialize: (state) =>
+        Object.fromEntries(Object.entries(state).filter(([key]) => key !== "isCheckingAuth")) as Partial<UserStoreState>,
     },
   ),
 );

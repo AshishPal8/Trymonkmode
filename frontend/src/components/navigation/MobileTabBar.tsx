@@ -1,25 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useApp } from '@/lib/store';
 import { ActiveModuleId } from '@/lib/types';
 import {
   LayoutDashboard,
-  FileText,
   CheckSquare,
   Plus,
   BookOpen,
-  DollarSign,
   Grid,
-  Clock,
-  Zap,
-  Smile,
-  Calendar,
-  Target,
-  Bookmark,
-  BarChart3,
-  Trophy,
-  Swords,
   X
 } from 'lucide-react';
 
@@ -27,21 +17,20 @@ export function MobileTabBar() {
   const { activeModule, setActiveModule, openQuickAdd } = useApp();
   const [isMoreDrawerOpen, setIsMoreDrawerOpen] = useState(false);
 
-  const allModules: { id: ActiveModuleId; label: string; icon: React.ElementType; color: string }[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, color: 'text-[#0052FF]' },
-    { id: 'tasks', label: 'Tasks', icon: CheckSquare, color: 'text-[#3B82F6]' },
-    { id: 'calendar', label: 'Calendar', icon: Calendar, color: 'text-sky-500' },
-    { id: 'matrix', label: 'Matrix', icon: Grid, color: 'text-amber-500' },
-    { id: 'goals', label: 'Goals', icon: Target, color: 'text-emerald-500' },
-    { id: 'pomodoro', label: 'Pomodoro', icon: Clock, color: 'text-rose-500' },
-    { id: 'habits', label: 'Habits', icon: Zap, color: 'text-amber-500' },
-    { id: 'journal', label: 'Journal', icon: BookOpen, color: 'text-purple-500' },
-    { id: 'notes', label: 'Notes', icon: FileText, color: 'text-blue-500' },
-    { id: 'bookmarks', label: 'Resources', icon: Bookmark, color: 'text-indigo-500' },
-    { id: 'finance', label: 'Finance', icon: DollarSign, color: 'text-emerald-500' },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3, color: 'text-cyan-500' },
-    { id: 'leaderboard', label: 'Leaderboard', icon: Trophy, color: 'text-pink-500' },
-    { id: 'challenges', label: 'Challenges', icon: Swords, color: 'text-orange-500' }
+  // Dashboard, Tasks and Journal live in the tab bar, so the drawer shows the rest.
+  const apps: { id: ActiveModuleId; label: string }[] = [
+    { id: 'calendar', label: 'Calendar' },
+    { id: 'matrix', label: 'Matrix' },
+    { id: 'goals', label: 'Goals' },
+    { id: 'pomodoro', label: 'Focus' },
+    { id: 'habits', label: 'Habits' },
+    { id: 'notes', label: 'Notes' },
+    { id: 'bookmarks', label: 'Resources' },
+    { id: 'finance', label: 'Finance' },
+    { id: 'analytics', label: 'Analytics' },
+    { id: 'leaderboard', label: 'Leaderboard' },
+    { id: 'challenges', label: 'Challenges' },
+    { id: 'groups', label: 'Groups' },
   ];
 
   return (
@@ -54,7 +43,7 @@ export function MobileTabBar() {
             onClick={() => setActiveModule('dashboard')}
             className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition cursor-pointer ${
               activeModule === 'dashboard'
-                ? 'text-[#0052FF] font-bold'
+                ? 'text-primary font-bold'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -67,7 +56,7 @@ export function MobileTabBar() {
             onClick={() => setActiveModule('tasks')}
             className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition cursor-pointer ${
               activeModule === 'tasks'
-                ? 'text-[#0052FF] font-bold'
+                ? 'text-primary font-bold'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -78,7 +67,7 @@ export function MobileTabBar() {
           {/* Center Plus Button */}
           <button
             onClick={openQuickAdd}
-            className="flex items-center justify-center w-10 h-10 rounded-full bg-[#0052FF] hover:bg-[#0043D6] text-white shadow-md shadow-blue-500/30 transition transform active:scale-90 cursor-pointer"
+            className="flex items-center justify-center w-10 h-10 rounded-full bg-primary hover:bg-primary-hover text-white shadow-md shadow-blue-500/30 transition transform active:scale-90 cursor-pointer"
             aria-label="Quick Add"
           >
             <Plus className="w-5 h-5 stroke-[2.5]" />
@@ -89,7 +78,7 @@ export function MobileTabBar() {
             onClick={() => setActiveModule('journal')}
             className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition cursor-pointer ${
               activeModule === 'journal'
-                ? 'text-[#0052FF] font-bold'
+                ? 'text-primary font-bold'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -102,7 +91,7 @@ export function MobileTabBar() {
             onClick={() => setIsMoreDrawerOpen(true)}
             className={`flex flex-col items-center justify-center p-1.5 rounded-xl transition cursor-pointer ${
               isMoreDrawerOpen
-                ? 'text-[#0052FF] font-bold'
+                ? 'text-primary font-bold'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -117,39 +106,39 @@ export function MobileTabBar() {
         <div className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-md flex flex-col justify-end animate-fadeIn">
           <div className="ios-card rounded-t-3xl p-5 max-h-[80vh] overflow-y-auto border-t border-border shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-card-foreground">All Subsystems</h3>
-                <p className="text-xs text-muted-foreground">Tap to switch module</p>
-              </div>
+              <h3 className="text-base font-bold text-card-foreground">Apps</h3>
               <button
                 onClick={() => setIsMoreDrawerOpen(false)}
+                aria-label="Close apps"
                 className="p-1.5 rounded-full bg-muted text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
-              {allModules.map(mod => {
-                const Icon = mod.icon;
-                const isActive = activeModule === mod.id;
+            <div className="grid grid-cols-4 gap-x-2 gap-y-4 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {apps.map((app) => {
+                const isActive = activeModule === app.id;
                 return (
                   <button
-                    key={mod.id}
+                    key={app.id}
                     onClick={() => {
-                      setActiveModule(mod.id);
+                      setActiveModule(app.id);
                       setIsMoreDrawerOpen(false);
                     }}
-                    className={`flex flex-col items-center p-3 rounded-2xl border transition text-center cursor-pointer ${
-                      isActive
-                        ? 'border-[#0052FF] bg-[#0052FF]/10 text-[#0052FF] font-bold shadow-xs'
-                        : 'border-border bg-muted/50 text-card-foreground hover:bg-muted'
-                    }`}
+                    aria-current={isActive ? 'page' : undefined}
+                    className="group flex flex-col items-center gap-1.5 cursor-pointer"
                   >
-                    <div className={`p-2 rounded-xl mb-1.5 bg-card border border-border ${mod.color}`}>
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span className="text-[11px] font-semibold truncate w-full">{mod.label}</span>
+                    <span
+                      className={`w-16 h-16 rounded-[20px] flex items-center justify-center transition active:scale-90 ${
+                        isActive ? 'bg-primary/15 ring-2 ring-primary/50' : 'bg-muted/50 group-hover:bg-muted'
+                      }`}
+                    >
+                      <Image src={`/app-icons/${app.id}.webp`} alt="" width={48} height={48} className="w-12 h-12 object-contain drop-shadow-sm" />
+                    </span>
+                    <span className={`text-[11px] truncate w-full text-center ${isActive ? 'font-bold text-primary' : 'font-medium text-card-foreground'}`}>
+                      {app.label}
+                    </span>
                   </button>
                 );
               })}

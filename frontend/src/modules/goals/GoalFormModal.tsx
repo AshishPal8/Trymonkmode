@@ -7,10 +7,9 @@ import type { GoalItem, GoalKind } from "@/lib/types";
 import { Modal } from "@/components/ui/modal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { CustomSelect } from "@/components/ui/select";
 import { CustomDatePicker } from "@/components/ui/date-picker";
 import { addDaysTo, getTodayDateString } from "@/lib/utils";
-import { GOAL_CATEGORIES, GOAL_COLORS, GOAL_KINDS } from "./goalHelpers";
+import { GOAL_COLORS, GOAL_KINDS } from "./goalHelpers";
 import { GoalTemplatePicker } from "./GoalTemplatePicker";
 import type { GoalTemplate } from "./goalTemplates";
 
@@ -34,6 +33,7 @@ function GoalForm({ goal, onClose, onSaved }: Omit<GoalFormModalProps, "isOpen">
   const isEdit = !!goal;
 
   const [title, setTitle] = useState(goal?.title || "");
+  // No field for this any more; an older goal keeps its reason, a template brings its own.
   const [why, setWhy] = useState(goal?.why || "");
   const [kind, setKind] = useState<GoalKind>(goal?.kind || "project");
   const [category, setCategory] = useState(goal?.category || "Learning");
@@ -176,11 +176,7 @@ function GoalForm({ goal, onClose, onSaved }: Omit<GoalFormModalProps, "isOpen">
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className={label}>Category</label>
-            <CustomSelect value={category} onChange={setCategory} options={GOAL_CATEGORIES} />
-          </div>
+        <div>
           <div>
             <label className={label}>Deadline (optional)</label>
             <div className="flex items-center gap-1">
@@ -197,18 +193,6 @@ function GoalForm({ goal, onClose, onSaved }: Omit<GoalFormModalProps, "isOpen">
               )}
             </div>
           </div>
-        </div>
-
-        <div>
-          <label className={label}>Why does this matter to you? (optional)</label>
-          <textarea
-            rows={2}
-            maxLength={1000}
-            placeholder="e.g. To crack product-company interviews by March"
-            value={why}
-            onChange={(e) => setWhy(e.target.value)}
-            className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 resize-none focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
         </div>
 
         {!isEdit && kind === "project" && (

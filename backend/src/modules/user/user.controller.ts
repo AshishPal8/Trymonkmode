@@ -1,3 +1,6 @@
+import { DEFAULT_ACCENT } from "../billing/accents.js";
+import { isPaidTier } from "../billing/billing.plans.js";
+import { UpgradeRequiredError } from "../../utils/errors.js";
 import { Request, Response, NextFunction } from "express";
 import {
   getProfileService,
@@ -32,6 +35,19 @@ export async function updateProfileHandler(
   next: NextFunction,
 ) {
   try {
+    // Colour themes other than the default are part of Monk Pro.
+    if (req.body.accent && req.body.accent !== DEFAULT_ACCENT && !isPaidTier(req.user!.planTier)) {
+      throw new UpgradeRequiredError("Colour themes are part of Monk Pro.");
+    }
+    if (!isPaidTier(req.user!.planTier)) {
+      if (req.body.avatarFrame && req.body.avatarFrame !== "none") throw new UpgradeRequiredError("Avatar frames are part of Monk Pro.");
+      if (req.body.weeklyFocusGoalMinutes) throw new UpgradeRequiredError("Weekly focus goals are part of Monk Pro.");
+      // Free keeps the classic breaks: 5 min short, 15 min long, every 4 sessions.
+      const b = req.body;
+      if ((b.shortBreakDuration && b.shortBreakDuration !== 5) || (b.longBreakDuration && b.longBreakDuration !== 15) || (b.longBreakEvery && b.longBreakEvery !== 4)) {
+        throw new UpgradeRequiredError("Custom break lengths are part of Monk Pro.");
+      }
+    }
     const user = await updateProfileService(req.user!.userId, req.body);
     return sendResponse({
       res,

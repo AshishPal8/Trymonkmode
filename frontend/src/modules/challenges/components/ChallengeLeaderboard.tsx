@@ -51,7 +51,7 @@ export function ChallengeLeaderboard({ challenge }: { challenge: ChallengeDetail
               <span className="w-7 text-center text-sm font-bold font-mono text-muted-foreground">
                 {MEDALS[row.rank] ?? `#${row.rank}`}
               </span>
-              <UserAvatar name={displayName(row.user)} avatarUrl={row.user.avatar} size="sm" />
+              <UserAvatar name={displayName(row.user)} avatarUrl={row.user.avatar} size="sm" frame={row.user.avatarFrame} />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-foreground truncate">
                   {displayName(row.user)}

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import { validate } from "../../middlewares/validate.js";
-import { socialLimiter } from "../../middlewares/rateLimit.middleware.js";
+import { heavyLimiter, socialLimiter } from "../../middlewares/rateLimit.middleware.js";
 import { sendResponse } from "../../utils/apiResponse.js";
 import { asyncHandler, currentUserId, idParam } from "../../utils/http.js";
 import {
@@ -16,6 +16,7 @@ import {
   declineFriendRequestService,
   joinByInviteService,
   listFriendsService,
+  nudgeFriendService,
   removeFriendService,
   sendFriendRequestService,
   unblockUserService,
@@ -73,7 +74,10 @@ router.post(
   validate({ body: joinInviteSchema }),
   asyncHandler(async (req, res) => {
     const data = await joinByInviteService(currentUserId(req), req.body.code);
-    sendResponse({ res, message: data.alreadyFriends ? "You're already friends." : "You're now friends!", data });
+    const message = data.alreadyFriends
+      ? "You're already friends."
+      : `You're now friends!${data.referralXp ? ` +${data.referralXp} XP for joining` : ""}`;
+    sendResponse({ res, message, data });
   }),
 );
 
@@ -111,6 +115,15 @@ friendAction("decline", declineFriendRequestService, "Request declined.");
 friendAction("block", blockUserService, "Blocked.");
 friendAction("unblock", unblockUserService, "Unblocked.");
 
+router.post(
+  "/friends/:userId/nudge",
+  socialLimiter,
+  asyncHandler(async (req, res) => {
+    const data = await nudgeFriendService(currentUserId(req), idParam(req, "userId"));
+    sendResponse({ res, message: data.message, data });
+  }),
+);
+
 router.delete(
   "/friends/:userId",
   asyncHandler(async (req, res) => {
@@ -123,6 +136,7 @@ router.delete(
 
 router.get(
   "/leaderboard",
+  heavyLimiter,
   validate({ query: leaderboardQuerySchema }),
   asyncHandler(async (req, res) => {
     const { sort, page, limit } = req.query as unknown as { sort: LeaderboardSort; page: number; limit: number };

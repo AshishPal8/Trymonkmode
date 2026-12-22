@@ -14,6 +14,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { ModuleContainer } from '@/components/layout/ModuleContainer';
+import { PageHeading } from '@/components/layout/PageToolbar';
 
 export function AnalyticsView() {
   const { analyticsData, loadModuleData } = useApp();
@@ -28,7 +29,7 @@ export function AnalyticsView() {
     return (
       <ModuleContainer>
         <div className="flex flex-col items-center justify-center min-h-[400px] text-muted-foreground gap-3">
-          <Loader2 className="w-7 h-7 animate-spin text-[#0052FF]" />
+          <Loader2 className="w-7 h-7 animate-spin text-primary" />
           <p className="text-xs font-semibold">Loading telemetry from backend...</p>
         </div>
       </ModuleContainer>
@@ -39,20 +40,11 @@ export function AnalyticsView() {
 
   return (
     <ModuleContainer>
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">
-          Productivity Analytics
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground">
-          Empirical telemetry into your deep work sessions, habit velocity, and cognitive peak performance
-        </p>
-      </div>
-
+      <PageHeading title="Analytics" subtitle="How your weeks are really going." />
       {/* 1. Dynamic Peak Performance Highlight Banner */}
       <div className="p-6 sm:p-8 rounded-3xl ios-card text-card-foreground shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="space-y-2 max-w-xl">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0052FF]/10 text-[#0052FF] text-xs font-bold">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5" />
             <span>Optimal Biological Window</span>
           </div>
@@ -80,7 +72,7 @@ export function AnalyticsView() {
         <div className="p-5 rounded-3xl ios-card">
           <div className="flex items-center justify-between text-muted-foreground mb-2">
             <span className="text-xs font-bold uppercase">Focus Hours</span>
-            <Clock className="w-4 h-4 text-[#0052FF]" />
+            <Clock className="w-4 h-4 text-primary" />
           </div>
           <div className="text-2xl sm:text-3xl font-bold text-card-foreground font-mono">
             {telemetry.totalFocusHours} <span className="text-sm font-normal text-muted-foreground">hrs</span>
@@ -138,7 +130,7 @@ export function AnalyticsView() {
             <p className="text-xs text-muted-foreground">Real-time daily output and task completion volume across the past week</p>
           </div>
 
-          <div className="text-xs font-bold text-[#0052FF] flex items-center gap-1.5">
+          <div className="text-xs font-bold text-primary flex items-center gap-1.5">
             <Target className="w-3.5 h-3.5" />
             <span>Peak: {telemetry.peakDayName}</span>
           </div>
@@ -154,8 +146,8 @@ export function AnalyticsView() {
               <div
                 className={`w-full sm:w-12 rounded-t-2xl transition-all duration-500 shadow-sm ${
                   bar.isPeak
-                    ? 'bg-[#0052FF]'
-                    : 'bg-muted hover:bg-[#0052FF]/60'
+                    ? 'bg-primary'
+                    : 'bg-muted hover:bg-primary/60'
                 }`}
                 style={{ height: `${bar.heightPct}%` }}
               />
@@ -167,7 +159,7 @@ export function AnalyticsView() {
         {/* Summary Footer */}
         <div className="flex items-center justify-between text-xs text-muted-foreground pt-2">
           <span className="flex items-center gap-1.5">
-            <Zap className="w-3.5 h-3.5 text-[#0052FF]" />
+            <Zap className="w-3.5 h-3.5 text-primary" />
             <span>{telemetry.totalHabits} habits tracked</span>
           </span>
           <span>{telemetry.pendingTasks} pending tasks in queue</span>

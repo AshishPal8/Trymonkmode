@@ -1,3 +1,4 @@
+import { ACCENTS, AVATAR_FRAMES } from '../billing/accents.js';
 import { z } from 'zod';
 
 export const updateProfileSchema = z.object({
@@ -6,6 +7,15 @@ export const updateProfileSchema = z.object({
   title: z.string().max(150).optional(),
   bio: z.string().max(500).optional(),
   theme: z.enum(['dark', 'light', 'system']).optional(),
+  accent: z.enum(ACCENTS).optional(),
+  avatarFrame: z.enum(AVATAR_FRAMES).optional(),
+  // Weekly focus target, 1–80 hours; null removes it.
+  weeklyFocusGoalMinutes: z.number().int().min(60).max(4800).nullable().optional(),
+  // Pomodoro timer (custom breaks are Pro)
+  focusDuration: z.number().int().min(5).max(180).optional(),
+  shortBreakDuration: z.number().int().min(1).max(30).optional(),
+  longBreakDuration: z.number().int().min(5).max(60).optional(),
+  longBreakEvery: z.number().int().min(2).max(8).optional(),
   favorites: z.array(z.string()).optional(),
   timezone: z.string().max(100).optional(),
   notificationsEnabled: z.boolean().optional(),

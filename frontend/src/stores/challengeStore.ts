@@ -2,7 +2,7 @@ import { create } from "zustand";
 import type { ChallengeDetail, ChallengeLists, NewChallengeInput } from "@/lib/types";
 import { apiErrorMessage, challengesApi } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
-import { triggerCelebrationConfetti } from "@/lib/utils";
+import { isFresh, triggerCelebrationConfetti } from "@/lib/utils";
 
 const EMPTY: ChallengeLists = { joined: [], available: [] };
 
@@ -15,10 +15,15 @@ export interface ChallengeStoreState {
   openId: number | null;
   detail: ChallengeDetail | null;
 
-  loadList: () => Promise<void>;
+  listLoadedAt: number;
+  /** Skipped if loaded in the last minute, unless `force`. */
+  loadList: (force?: boolean) => Promise<void>;
   open: (id: number | null) => Promise<void>;
   /** Admins only. */
   create: (input: NewChallengeInput) => Promise<boolean>;
+  /** Pro: a private challenge with friends. */
+  createCustom: (input: NewChallengeInput & { memberIds: number[] }) => Promise<boolean>;
+  removeCustom: (id: number) => Promise<void>;
   join: (id: number) => Promise<void>;
   leave: (id: number) => Promise<void>;
   checkIn: (id: number) => Promise<void>;
@@ -37,7 +42,7 @@ export const useChallengeStore = create<ChallengeStoreState>()((set, get) => {
       if (res?.data?.message) toast.success(res.data.message);
       const detail = res?.data?.data as ChallengeDetail | undefined;
       if (detail && "leaderboard" in detail) set({ detail, openId: detail.id });
-      get().loadList();
+      get().loadList(true);
       return true;
     } catch (err) {
       toast.error(apiErrorMessage(err, failMessage));
@@ -48,11 +53,13 @@ export const useChallengeStore = create<ChallengeStoreState>()((set, get) => {
   return {
     lists: EMPTY,
     isLoadingList: false,
+    listLoadedAt: 0,
     openId: null,
     detail: null,
 
-    loadList: async () => {
-      set({ isLoadingList: true });
+    loadList: async (force = false) => {
+      if (!force && isFresh(get().listLoadedAt)) return;
+      set({ isLoadingList: true, listLoadedAt: Date.now() });
       try {
         const res = await challengesApi.list();
         set({ lists: res.data.data ?? EMPTY });
@@ -75,6 +82,10 @@ export const useChallengeStore = create<ChallengeStoreState>()((set, get) => {
       }
     },
 
+    createCustom: async (input) => run(() => challengesApi.createCustom(input), "Couldn't create the challenge."),
+    removeCustom: async (id) => {
+      await run(() => challengesApi.removeCustom(id), "Couldn't delete the challenge.");
+    },
     create: async (input) => {
       const ok = await run(() => challengesApi.create(input), "Couldn't create the challenge.");
       if (ok) triggerCelebrationConfetti();

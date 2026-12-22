@@ -2,20 +2,26 @@
 
 import React, { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { getTodayDateString } from "@/lib/utils";
+import { formatDatePretty, getTodayDateString } from "@/lib/utils";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
-import { RotateCcw, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
-// Modular Dashboard Sub-Components
-import { DashboardHeader } from "./components/DashboardHeader";
-import { HeroFocusTask } from "./components/HeroFocusTask";
-import { CategoryHubsGrid } from "./components/CategoryHubsGrid";
 import { AnalyticsMetricsBar } from "./components/AnalyticsMetricsBar";
 import { PeakPerformanceCard } from "./components/PeakPerformanceCard";
 import { WeeklyVelocityChart } from "./components/WeeklyVelocityChart";
-import { HabitsAndCalendarWidget } from "./components/HabitsAndCalendarWidget";
 import { DashboardEngagementWidgets } from "./components/DashboardEngagementWidgets";
-import { GoalTasksCard } from "./components/GoalTasksCard";
+import { DailyBriefingCard } from "./components/DailyBriefingCard";
+import { WeeklyReportCard } from "./components/WeeklyReportCard";
+import { InsightsCard } from "./components/InsightsCard";
+import { LevelJourneyCard } from "./components/LevelJourneyCard";
+// "Today" tab: quick-check cards
+import { TodayHeader } from "./today/TodayHeader";
+import { TasksCard } from "./today/TasksCard";
+import { HabitsCard } from "./today/HabitsCard";
+import { SleepCard, StepsCard, WaterCard } from "./today/BodyCards";
+import { PinnedGoalCard, pickDashboardGoal } from "./today/PinnedGoalCard";
+import { useBodyDay } from "./today/useBodyDay";
+import { QuestsCard } from "./today/QuestsCard";
 
 export function DashboardView() {
   const {
@@ -23,20 +29,23 @@ export function DashboardView() {
     tasks,
     goals,
     toggleTask,
+    addTask,
     habits,
     toggleHabitForDate,
-    calendarEvents,
+    toggleGoalMilestone,
+    loadModuleData,
     todayFocusMinutes,
     analyticsData,
     setActiveModule,
-    openQuickAdd,
     fetchAnalytics,
+    ensureAnalytics,
   } = useApp();
 
-  // Refresh the numbers every time the dashboard opens (data loads are cached).
+  // Fresh numbers when the dashboard opens (skipped if they just loaded).
   useEffect(() => {
-    fetchAnalytics();
-  }, [fetchAnalytics]);
+    ensureAnalytics();
+    loadModuleData("goals");
+  }, [ensureAnalytics, loadModuleData]);
 
   const todayStr = getTodayDateString();
   const [activeTab, setActiveTab] = useState<"overview" | "analytics">(
@@ -47,46 +56,49 @@ export function DashboardView() {
   const todayPendingTasks = tasks.filter(
     (t) => !t.completed && t.dueDate <= todayStr,
   );
-  const completedTasks = tasks.filter((t) => t.completed);
   // Today's tasks that are done (due today and ticked).
   const todayDoneCount = tasks.filter(
     (t) => t.completed && t.dueDate === todayStr,
   ).length;
   const todayTotal = todayDoneCount + todayPendingTasks.length;
-  const todayTaskRate =
-    todayTotal > 0 ? Math.round((todayDoneCount / todayTotal) * 100) : null;
-
-  // Hero card: the most important open task (P1 first, then earliest due).
-  // It used to fall back to any task, even one already completed.
-  const priorityRank: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
-  const byImportance = (a: (typeof tasks)[number], b: (typeof tasks)[number]) =>
-    (priorityRank[a.priority] ?? 9) - (priorityRank[b.priority] ?? 9) ||
-    a.dueDate.localeCompare(b.dueDate);
-  const activeFocusTask =
-    [...todayPendingTasks].sort(byImportance)[0] ||
-    tasks
-      .filter((t) => !t.completed)
-      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
-
-  // Streak from real activity (the profile value was never updated before).
+  // Streak from real activity.
   const streak = analyticsData?.streak ?? user.streak ?? 0;
 
-  const [showToast, setShowToast] = useState(false);
-  const [lastToggledId, setLastToggledId] = useState<string | null>(null);
+  const body = useBodyDay(todayStr);
+  const { goals: bodyGoals } = body.data;
 
-  const handleMarkDone = (id: string) => {
-    toggleTask(id);
-    setLastToggledId(id);
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 4000);
-  };
+  // Today's habits (scheduled for this weekday).
+  const weekday = new Date().getDay();
+  const todayHabits = habits.filter((h) => !h.targetDays?.length || h.targetDays.includes(weekday));
+  const habitsDone = todayHabits.filter((h) => h.completedDates.includes(todayStr)).length;
 
-  const handleUndo = () => {
-    if (lastToggledId) {
-      toggleTask(lastToggledId);
-      setShowToast(false);
-    }
-  };
+  // One number for "how much of today is done": the average of each tracker.
+  const parts = [
+    todayTotal ? todayDoneCount / todayTotal : null,
+    todayHabits.length ? habitsDone / todayHabits.length : null,
+    body.data.waterGlasses / bodyGoals.waterGoalGlasses,
+    body.data.steps / bodyGoals.stepsGoal,
+    body.data.sleepMinutes / bodyGoals.sleepGoalMinutes,
+  ].filter((p): p is number => p !== null);
+  const dayPercent = Math.round((parts.reduce((sum, p) => sum + Math.min(1, p), 0) / parts.length) * 100);
+
+  const left = [
+    todayPendingTasks.length && `${todayPendingTasks.length} ${todayPendingTasks.length === 1 ? "task" : "tasks"}`,
+    todayHabits.length - habitsDone && `${todayHabits.length - habitsDone} ${todayHabits.length - habitsDone === 1 ? "habit" : "habits"}`,
+  ].filter(Boolean);
+  const summary = left.length ? `${left.join(" and ")} left today.` : "All clear for today.";
+
+  const addTodayTask = (title: string) =>
+    addTask({
+      title,
+      priority: "P3",
+      dueDate: todayStr,
+      category: "Work",
+      tags: [],
+      subtasks: [],
+      completed: false,
+      quadrant: "notUrgent-important",
+    });
 
   // Purely Backend-Driven Analytics (Zero Client-Side Loops/Calculations)
   const categoryDistribution = analyticsData?.categoryDistribution || [];
@@ -100,35 +112,61 @@ export function DashboardView() {
 
   return (
     <ModuleContainer>
-      {/* 1. Header with Overview & Analytics Tab Switcher */}
-      <DashboardHeader
-        pendingTasksCount={todayPendingTasks.length}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onStartFocus={() => setActiveModule("pomodoro")}
+      <TodayHeader
+        name={(user.name || "there").split(" ")[0]}
+        dateLabel={formatDatePretty(todayStr)}
+        summary={summary}
+        percent={dayPercent}
+        tab={activeTab}
+        onTab={setActiveTab}
+        onFocus={() => setActiveModule("pomodoro")}
       />
 
-      {/* OVERVIEW TAB */}
+      {/* TODAY: everything can be ticked right here */}
       {activeTab === "overview" && (
-        <div className="space-y-4 sm:space-y-6 animate-fadeIn">
-          {/* Key Metrics Strip */}
-          <AnalyticsMetricsBar
-            user={user}
-            streak={streak}
-            weekFocusHours={weekFocusHours}
-            todayFocusMinutes={todayFocusMinutes}
-            taskRate={todayTaskRate}
-            taskLabel="Today's tasks"
-            taskDetail={
-              todayTotal > 0
-                ? `${todayDoneCount} of ${todayTotal} done`
-                : "Nothing due today"
-            }
-            streakStatus={analyticsData?.streakStatus}
-            onStreakChanged={fetchAnalytics}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 animate-fadeIn">
+          {/* Today's priorities, calendar and AI tip */}
+          <div className="md:col-span-2 xl:col-span-3 empty:hidden">
+            <DailyBriefingCard taskCount={tasks.filter((t) => !t.completed).length} />
+          </div>
+          <TasksCard tasks={tasks} today={todayStr} onToggle={toggleTask} onAdd={addTodayTask} onOpen={setActiveModule} />
+          <HabitsCard habits={habits} today={todayStr} onToggle={toggleHabitForDate} onOpen={setActiveModule} />
+          <PinnedGoalCard goal={pickDashboardGoal(goals)} onToggleMilestone={toggleGoalMilestone} onOpen={setActiveModule} />
+          <WaterCard
+            glasses={body.data.waterGlasses}
+            goal={bodyGoals.waterGoalGlasses}
+            onChange={(n) => body.set("waterGlasses", n)}
+            onGoal={(n) => body.setGoal("waterGoalGlasses", n)}
           />
+          <StepsCard
+            steps={body.data.steps}
+            goal={bodyGoals.stepsGoal}
+            onChange={(n) => body.set("steps", n)}
+            onGoal={(n) => body.setGoal("stepsGoal", n)}
+          />
+          <SleepCard
+            minutes={body.data.sleepMinutes}
+            goal={bodyGoals.sleepGoalMinutes}
+            onChange={(n) => body.set("sleepMinutes", (cur) => Math.min(typeof n === "function" ? n(cur) : n, 24 * 60))}
+            onGoal={(n) => body.setGoal("sleepGoalMinutes", n)}
+          />
+          <QuestsCard
+            tasks={tasks}
+            habits={habits}
+            today={todayStr}
+            focusMinutes={todayFocusMinutes}
+            onOpen={setActiveModule}
+          />
+          <div className="md:col-span-2 xl:col-span-2">
+            <WeeklyVelocityChart />
+          </div>
+        </div>
+      )}
 
-          {/* Daily Harmony Score, Stoic Quote & Micro-Quests */}
+      {/* DEEP ANALYTICS TAB */}
+      {activeTab === "analytics" && (
+        <div className="space-y-4 sm:space-y-6 animate-fadeIn">
+          {/* Daily score and a quote */}
           <DashboardEngagementWidgets
             tasks={tasks}
             habits={habits}
@@ -137,40 +175,13 @@ export function DashboardView() {
             onNavigate={setActiveModule}
           />
 
-          {/* Hero Featured Task Card */}
-          <HeroFocusTask
-            task={activeFocusTask}
-            isOverdue={!!activeFocusTask && activeFocusTask.dueDate < todayStr}
-            isUpcoming={!!activeFocusTask && activeFocusTask.dueDate > todayStr}
-            onMarkDone={handleMarkDone}
-            onEdit={openQuickAdd}
-          />
+          {/* Weekly review (real numbers + optional AI write-up) */}
+          <WeeklyReportCard />
 
-          {/* Next tasks from active goals */}
-          <GoalTasksCard tasks={tasks} goals={goals} onToggleTask={toggleTask} onNavigate={setActiveModule} />
+          {/* 12-month trends (Pro) */}
+          <InsightsCard />
+          <LevelJourneyCard />
 
-          {/* Categories & Hubs */}
-          <CategoryHubsGrid
-            pendingTasksCount={todayPendingTasks.length}
-            completedTasksCount={completedTasks.length}
-            todayFocusMinutes={todayFocusMinutes}
-            onNavigate={setActiveModule}
-          />
-
-          {/* Habits & Calendar Quick Widgets */}
-          <HabitsAndCalendarWidget
-            habits={habits}
-            calendarEvents={calendarEvents}
-            todayStr={todayStr}
-            onToggleHabit={toggleHabitForDate}
-            onNavigate={setActiveModule}
-          />
-        </div>
-      )}
-
-      {/* DEEP ANALYTICS TAB */}
-      {activeTab === "analytics" && (
-        <div className="space-y-4 sm:space-y-6 animate-fadeIn">
           {/* Peak Performance Highlight Banner */}
           <PeakPerformanceCard />
 
@@ -186,9 +197,6 @@ export function DashboardView() {
             streakStatus={analyticsData?.streakStatus}
             onStreakChanged={fetchAnalytics}
           />
-
-          {/* 7-Day Velocity Chart */}
-          <WeeklyVelocityChart />
 
           {/* Category Distribution Breakdown */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -259,7 +267,7 @@ export function DashboardView() {
                   <span className="text-[10px] uppercase font-bold text-muted-foreground">
                     Habit Rate
                   </span>
-                  <div className="text-xl font-bold font-mono text-[#0052FF] mt-0.5">
+                  <div className="text-xl font-bold font-mono text-primary mt-0.5">
                     {habitRate}%
                   </div>
                 </div>
@@ -275,7 +283,7 @@ export function DashboardView() {
 
               <button
                 onClick={() => setActiveModule("pomodoro")}
-                className="w-full py-2.5 rounded-xl bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-bold transition cursor-pointer text-center shadow-sm"
+                className="w-full py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition cursor-pointer text-center shadow-sm"
               >
                 Launch Deep Work Session (+50 XP)
               </button>
@@ -284,23 +292,6 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* Undo Toast Notification */}
-      {showToast && (
-        <div className="fixed bottom-20 right-4 sm:right-6 z-50 animate-bounce">
-          <div className="ios-card bg-card/95 border border-border px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-3">
-            <span className="text-xs font-semibold text-foreground">
-              Task marked as completed!
-            </span>
-            <button
-              onClick={handleUndo}
-              className="text-xs font-bold text-[#0052FF] hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Undo</span>
-            </button>
-          </div>
-        </div>
-      )}
     </ModuleContainer>
   );
 }

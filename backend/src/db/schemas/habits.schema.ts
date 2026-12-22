@@ -18,6 +18,8 @@ export const habits = pgTable('habits', {
   description: varchar('description', { length: 500 }),
   category: varchar('category', { length: 50 }).notNull().default('Productivity'),
   icon: varchar('icon', { length: 50 }).notNull().default('Zap'),
+  // Colour the user picks for the habit (#RRGGBB). Replaces icons in the UI.
+  color: varchar('color', { length: 7 }).notNull().default('#3B82F6'),
   frequency: varchar('frequency', { length: 50 }).notNull().default('daily'),
   timeFrom: varchar('time_from', { length: 50 }),
   timeTo: varchar('time_to', { length: 50 }),

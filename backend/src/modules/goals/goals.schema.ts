@@ -26,7 +26,10 @@ export const createGoalSchema = z.object({
     .optional(),
 });
 
-export const updateGoalSchema = createGoalSchema.omit({ milestones: true }).partial();
+export const updateGoalSchema = createGoalSchema
+  .omit({ milestones: true })
+  .partial()
+  .extend({ isPinned: z.boolean().optional() });
 
 export const createMilestoneSchema = z.object({
   title: z.string().trim().min(1).max(255),
@@ -45,6 +48,32 @@ export const reorderMilestonesSchema = z.object({
   milestoneIds: z.array(z.number().int().positive()).min(1).max(50),
 });
 
+/** A goal with its milestones and their tasks, created together (an approved AI roadmap). */
+export const createGoalWithPlanSchema = z.object({
+  goal: createGoalSchema.omit({ milestones: true, status: true }),
+  milestones: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(255),
+        dueDate: dateStr.optional().nullable(),
+        tasks: z
+          .array(
+            z.object({
+              title: z.string().trim().min(1).max(255),
+              description: z.string().max(2000).optional(),
+              dueDate: dateStr,
+              priority: z.enum(["P1", "P2", "P3", "P4"]).default("P2"),
+            }),
+          )
+          .max(30),
+      }),
+    )
+    .min(1)
+    .max(20)
+    .refine((ms) => ms.reduce((n, m) => n + m.tasks.length, 0) <= 80, "Too many tasks (max 80)."),
+});
+
+export type CreateGoalWithPlanInput = z.infer<typeof createGoalWithPlanSchema>;
 export type CreateGoalInput = z.infer<typeof createGoalSchema>;
 export type UpdateGoalInput = z.infer<typeof updateGoalSchema>;
 export type CreateMilestoneInput = z.infer<typeof createMilestoneSchema>;

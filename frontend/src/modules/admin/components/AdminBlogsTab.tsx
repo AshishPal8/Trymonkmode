@@ -445,7 +445,7 @@ export function AdminBlogsTab() {
         title={editingBlogId ? "Edit Blog Article" : "Create New SEO Article"}
         description="Markdown-powered content engine with automatic SEO indexing."
         icon={<BookOpen className="w-4 h-4" />}
-        topAccentColor="#0052FF"
+        topAccentColor="var(--primary)"
         maxWidth="3xl"
         className="max-h-[90vh]"
       >

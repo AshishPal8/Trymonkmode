@@ -5,6 +5,7 @@ export const createHabitSchema = z.object({
   description: z.string().max(500).optional(),
   category: z.string().default("Productivity"),
   icon: z.string().default("Zap"),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a #RRGGBB colour").optional(),
   frequency: z.string().default("daily"),
   timeFrom: z.string().optional(),
   timeTo: z.string().optional(),

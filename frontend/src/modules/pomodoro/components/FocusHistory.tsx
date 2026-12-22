@@ -5,6 +5,8 @@ import { CheckCircle2, History, NotebookPen } from "lucide-react";
 import { useFocusStore } from "@/stores/focusStore";
 import type { FocusSession } from "@/lib/types";
 import { getTodayDateString } from "@/lib/utils";
+import { useUserStore } from "@/stores/userStore";
+import { useBillingStore } from "@/stores/billingStore";
 
 function dayLabel(date: string) {
   const today = getTodayDateString();
@@ -24,6 +26,8 @@ export function FocusHistory() {
   const sessions = useFocusStore((s) => s.focusSessions);
   const [openNotes, setOpenNotes] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const isFree = useUserStore((s) => s.user.planTier) === "free";
+  const openUpgrade = useBillingStore((s) => s.openUpgrade);
 
   const byDay = new Map<string, FocusSession[]>();
   for (const s of sessions) {
@@ -100,6 +104,14 @@ export function FocusHistory() {
             </button>
           )}
         </div>
+      )}
+      {isFree && days.length > 0 && (
+        <p className="text-[11px] text-muted-foreground text-center">
+          Showing your last 30 days.{" "}
+          <button type="button" onClick={() => openUpgrade("Monk Pro keeps your full focus history.")} className="font-semibold text-primary cursor-pointer">
+            Keep your full history with Pro
+          </button>
+        </p>
       )}
     </div>
   );

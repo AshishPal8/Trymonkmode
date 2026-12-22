@@ -22,7 +22,7 @@ export interface TaskStoreState {
   tasks: TaskItem[];
   setTasks: (tasks: TaskItem[]) => void;
   addTask: (task: Omit<TaskItem, "id" | "createdAt">) => void;
-  updateTask: (id: string, updates: Partial<TaskItem>) => void;
+  updateTask: (id: string, updates: Partial<TaskItem>, opts?: { silent?: boolean }) => void;
   toggleTask: (id: string) => void;
   deleteTask: (id: string) => void;
   updateTaskQuadrant: (id: string, quadrant: TaskItem["quadrant"]) => void;
@@ -57,6 +57,8 @@ export const useTaskStore = create<TaskStoreState>()(
             subtasks: task.subtasks,
             completed: task.completed,
             quadrant: task.quadrant,
+            ...(task.recurrence ? { recurrence: task.recurrence } : {}),
+            ...(task.blockedBy?.length ? { blockedBy: task.blockedBy.map(Number).filter((n) => n > 0) } : {}),
             ...(task.goalId ? { goalId: Number(task.goalId) } : {}),
             ...(task.milestoneId ? { milestoneId: Number(task.milestoneId) } : {}),
           })
@@ -75,15 +77,16 @@ export const useTaskStore = create<TaskStoreState>()(
             useAnalyticsStore.getState().fetchAnalytics();
             refreshGoals(task.goalId);
           })
-          .catch(() => {});
+          // Not saved (e.g. a plan limit): take the optimistic copy back out.
+          .catch(() => set((state) => ({ tasks: state.tasks.filter((x) => x.id !== newTask.id) })));
       },
 
-      updateTask: (id, updates) => {
+      updateTask: (id, updates, opts) => {
         const before = get().tasks.find((t) => t.id === id);
         set((state) => ({
           tasks: state.tasks.map((t) => (t.id === id ? { ...t, ...updates } : t)),
         }));
-        toast.success("Task updated successfully!");
+        if (!opts?.silent) toast.success("Task updated successfully!");
 
         const numId = parseInt(id.replace(/\D/g, ""), 10);
         if (!isNaN(numId)) {
@@ -98,6 +101,8 @@ export const useTaskStore = create<TaskStoreState>()(
               subtasks: updates.subtasks,
               completed: updates.completed,
               quadrant: updates.quadrant,
+              ...("recurrence" in updates ? { recurrence: updates.recurrence ?? null } : {}),
+              ...("blockedBy" in updates ? { blockedBy: (updates.blockedBy ?? []).map(Number).filter((n) => n > 0) } : {}),
               ...("goalId" in updates ? { goalId: toNumOrNull(updates.goalId) } : {}),
               ...("milestoneId" in updates ? { milestoneId: toNumOrNull(updates.milestoneId) } : {}),
             })
@@ -134,7 +139,36 @@ export const useTaskStore = create<TaskStoreState>()(
         if (!isNaN(numId)) {
           tasksApi
             .toggleTask(numId)
-            .then(() => {
+            .then((res) => {
+              // A repeating task was done: show its next occurrence.
+              const next = res?.data?.data?.nextTask;
+              if (next) {
+                set((state) => ({
+                  tasks: [
+                    {
+                      id: String(next.id),
+                      title: next.title,
+                      description: next.description || "",
+                      priority: next.priority,
+                      dueDate: next.dueDate,
+                      dueTime: next.dueTime || undefined,
+                      category: "General",
+                      tags: next.tags || [],
+                      subtasks: next.subtasks || [],
+                      completed: false,
+                      quadrant: next.quadrant,
+                      createdAt: getTodayDateString(),
+                      goalId: next.goalId ? String(next.goalId) : null,
+                      milestoneId: next.milestoneId ? String(next.milestoneId) : null,
+                      recurrence: next.recurrence ?? null,
+                    },
+                    ...state.tasks,
+                  ],
+                }));
+                toast.info(`🔁 Next one added for ${next.dueDate}`);
+              }
+              const unblocked: { title: string }[] = res?.data?.data?.unblocked ?? [];
+              if (unblocked.length) toast.success(`🔓 Unlocked: ${unblocked.map((u) => u.title).join(", ")}`);
               useAnalyticsStore.getState().fetchAnalytics();
               refreshGoals(goalId);
             })

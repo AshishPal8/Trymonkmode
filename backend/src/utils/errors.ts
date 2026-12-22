@@ -4,6 +4,8 @@ export class AppError extends Error {
   public readonly statusCode: HttpStatusCode;
   public readonly isOperational: boolean;
   public readonly errors?: unknown[];
+  /** Machine-readable reason the frontend can act on (e.g. "UPGRADE_REQUIRED"). */
+  public code?: string;
 
   constructor(
     message: string,
@@ -59,5 +61,29 @@ export class ValidationError extends AppError {
 export class InternalServerError extends AppError {
   constructor(message = 'An unexpected internal server error occurred.') {
     super(message, HttpStatus.INTERNAL_SERVER_ERROR, false);
+  }
+}
+
+/** A Free-plan limit was hit. The frontend opens the upgrade dialog on this code. */
+export class UpgradeRequiredError extends AppError {
+  constructor(message: string) {
+    super(message, HttpStatus.FORBIDDEN);
+    this.code = 'UPGRADE_REQUIRED';
+  }
+}
+
+/** Out of AI credits for this period. */
+export class OutOfCreditsError extends AppError {
+  constructor(message: string, isFree: boolean) {
+    super(message, HttpStatus.PAYMENT_REQUIRED);
+    this.code = isFree ? 'UPGRADE_REQUIRED' : 'OUT_OF_CREDITS';
+  }
+}
+
+/** The AI provider is down, slow or switched off. */
+export class AiUnavailableError extends AppError {
+  constructor(message = 'AI is busy right now. Please try again in a minute.') {
+    super(message, HttpStatus.SERVICE_UNAVAILABLE);
+    this.code = 'AI_UNAVAILABLE';
   }
 }

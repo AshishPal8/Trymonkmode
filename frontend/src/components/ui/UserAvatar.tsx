@@ -7,7 +7,19 @@ export interface UserAvatarProps {
   avatarUrl?: string | null;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
+  /** Pro cosmetic ring: "glow" | "gold" | "flame" | "aurora" | "lotus" ("none" = plain). */
+  frame?: string;
 }
+
+/** The ring behind the avatar for each frame. */
+export const AVATAR_FRAMES: Record<string, { label: string; ring: string }> = {
+  none: { label: "None", ring: "" },
+  glow: { label: "Glow", ring: "bg-primary shadow-[0_0_12px_-1px_var(--primary)]" },
+  gold: { label: "Gold", ring: "bg-gradient-to-br from-amber-200 via-amber-500 to-yellow-700 shadow-[0_0_10px_-2px_rgba(245,158,11,0.8)]" },
+  flame: { label: "Flame", ring: "bg-gradient-to-t from-red-600 via-orange-500 to-yellow-300 shadow-[0_0_12px_-2px_rgba(249,115,22,0.8)]" },
+  aurora: { label: "Aurora", ring: "bg-gradient-to-tr from-emerald-400 via-sky-500 to-fuchsia-500 shadow-[0_0_12px_-2px_rgba(56,189,248,0.7)]" },
+  lotus: { label: "Lotus", ring: "bg-gradient-to-br from-pink-300 via-rose-400 to-amber-300 shadow-[0_0_10px_-2px_rgba(244,114,182,0.7)]" },
+};
 
 const GRADIENT_PALETTES = [
   "from-[#0052FF] to-[#3B82F6] text-white shadow-blue-500/20", // Blue
@@ -37,12 +49,23 @@ export function getInitials(name?: string): string {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-export function UserAvatar({
+export function UserAvatar({ frame, ...props }: UserAvatarProps) {
+  const ring = frame ? AVATAR_FRAMES[frame]?.ring : "";
+  if (!ring) return <AvatarFace {...props} />;
+  const radius = { xs: "rounded-[10px]", sm: "rounded-[14px]", md: "rounded-[18px]", lg: "rounded-[18px]", xl: "rounded-[26px]" }[props.size ?? "sm"];
+  return (
+    <span className={`inline-flex shrink-0 p-[2px] ${radius} ${ring}`}>
+      <AvatarFace {...props} />
+    </span>
+  );
+}
+
+function AvatarFace({
   name = "",
   avatarUrl,
   size = "sm",
   className = "",
-}: UserAvatarProps) {
+}: Omit<UserAvatarProps, "frame">) {
   const [imgError, setImgError] = useState(false);
 
   const initials = useMemo(() => getInitials(name), [name]);

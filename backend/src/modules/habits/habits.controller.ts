@@ -1,3 +1,4 @@
+import { assertCanAdd } from '../billing/entitlements.js';
 import { Request, Response, NextFunction } from 'express';
 import {
   getHabitsService,
@@ -25,6 +26,7 @@ export async function getHabitsHandler(req: Request, res: Response, next: NextFu
 
 export async function createHabitHandler(req: Request, res: Response, next: NextFunction) {
   try {
+    await assertCanAdd(req.user!, 'habits');
     const habit = await createHabitService(req.user!.userId, req.body);
     return sendResponse({
       res,

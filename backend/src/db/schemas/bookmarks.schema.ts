@@ -18,6 +18,10 @@ export const bookmarks = pgTable('bookmarks', {
   url: text('url').notNull(),
   category: varchar('category', { length: 50 }).notNull().default('GitHub'),
   description: text('description'),
+  // Preview picture for the link (YouTube thumbnail or the page's og:image).
+  image: text('image'),
+  // AI summary / learning notes for the link (Pro feature), kept separate from the user's own notes.
+  aiNotes: jsonb('ai_notes'),
   tags: jsonb('tags').notNull().default([]),
   isPinned: boolean('is_pinned').notNull().default(false),
   isCompleted: boolean('is_completed').notNull().default(false),

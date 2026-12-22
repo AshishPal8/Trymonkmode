@@ -1,16 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowRight, Calendar, Plus, Target, Timer } from "lucide-react";
+import { ArrowRight, Calendar, Pin, Plus, Sparkles, Target, Timer } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { GoalItem, GoalStatus } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
 import { GoalFormModal } from "./GoalFormModal";
 import { GoalDetailView } from "./GoalDetailView";
+import { GoalRoadmapModal } from "./GoalRoadmapModal";
 import { GOAL_KINDS, deadlineLabel, formatMinutes, progressDetail } from "./goalHelpers";
-import { PageHeader } from "@/components/layout/PageHeader";
-import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { MoreMenu } from "@/components/layout/MoreMenu";
+import { PageToolbar, ToolbarButton, TOOLBAR_CONTROL } from "@/components/layout/PageToolbar";
+import { CustomSelect } from "@/components/ui/select";
 
 const FILTERS: { value: GoalStatus | "all"; label: string }[] = [
   { value: "active", label: "Active" },
@@ -25,6 +27,7 @@ export function GoalsView() {
   const [formGoal, setFormGoal] = useState<GoalItem | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [isRoadmapOpen, setIsRoadmapOpen] = useState(false);
 
   const visible = goals.filter((g) => filter === "all" || g.status === filter);
   const detailGoal = goals.find((g) => g.id === detailId) || null;
@@ -70,22 +73,21 @@ export function GoalsView() {
 
   return (
     <ModuleContainer>
-      <PageHeader
-        title="Goals & Projects"
-        description="Break big goals into milestones and tasks, and see your daily work add up."
-        actions={
-          <Button onClick={openCreate} className="text-xs font-semibold rounded-xl px-4 py-2 gap-1.5">
-            <Plus className="w-3.5 h-3.5" />
-            New goal
-          </Button>
+      <PageToolbar
+        title="Goals and projects"
+        subtitle="Big goals, broken into small steps."
+        left={
+          <CustomSelect
+            className={`${TOOLBAR_CONTROL} sm:w-44`}
+            value={filter}
+            onChange={(v) => setFilter(v as typeof filter)}
+            options={FILTERS.map((f) => ({ value: f.value, label: `${f.label} · ${counts[f.value]}` }))}
+          />
         }
-      />
-
-      <SegmentedTabs
-        value={filter}
-        onChange={setFilter}
-        options={FILTERS.map((f) => ({ ...f, label: `${f.label} ${counts[f.value]}` }))}
-      />
+      >
+        <MoreMenu items={[{ label: "AI roadmap", icon: <Sparkles className="w-4 h-4 text-primary" />, onSelect: () => setIsRoadmapOpen(true) }]} />
+        <ToolbarButton icon={<Plus className="w-3.5 h-3.5" />} label="New goal" onClick={openCreate} />
+      </PageToolbar>
 
       {visible.length === 0 ? (
         <div className="p-12 text-center rounded-3xl ios-card border border-border space-y-3">
@@ -118,6 +120,14 @@ export function GoalsView() {
       )}
 
       {formModal}
+      <GoalRoadmapModal
+        isOpen={isRoadmapOpen}
+        onClose={() => setIsRoadmapOpen(false)}
+        onCreated={(id) => {
+          setIsRoadmapOpen(false);
+          setDetailId(id);
+        }}
+      />
     </ModuleContainer>
   );
 }
@@ -135,8 +145,11 @@ function GoalCard({ goal, onOpen }: { goal: GoalItem; onOpen: () => void }) {
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-muted text-muted-foreground">
-          {kind?.emoji} {goal.category}
+        <span className="flex items-center gap-1.5">
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-muted text-muted-foreground">
+            {kind?.emoji} {goal.category}
+          </span>
+          {goal.isPinned && <Pin className="w-3.5 h-3.5 text-primary" aria-label="Pinned to dashboard" />}
         </span>
         {goal.status === "done" ? (
           <span className="text-[11px] font-bold text-emerald-500">Done 🏆</span>

@@ -15,7 +15,9 @@ import {
   leaveChallengeService,
   listChallengesService,
 } from "./challenge.service.js";
-import { createChallengeSchema } from "./challenge.schema.js";
+import { createChallengeSchema, createCustomChallengeSchema } from "./challenge.schema.js";
+import { createCustomChallengeService, deleteCustomChallengeService } from "./challenge.service.js";
+import { socialLimiter } from "../../middlewares/rateLimit.middleware.js";
 
 const router = Router();
 router.use(authenticate);
@@ -60,6 +62,26 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = await checkInService(currentUserId(req), idParam(req));
     sendResponse({ res, message: "Checked in for today ✅", data });
+  }),
+);
+
+// ─── Pro: your own challenge with friends ────────────────────────────────────
+
+router.post(
+  "/custom",
+  socialLimiter,
+  validate({ body: createCustomChallengeSchema }),
+  asyncHandler(async (req, res) => {
+    const data = await createCustomChallengeService(currentUserId(req), req.user!.name || "A friend", req.user!.planTier, req.body);
+    sendResponse({ res, statusCode: HttpStatus.CREATED, message: "Challenge created! Your friends are in. 🔥", data });
+  }),
+);
+
+router.delete(
+  "/custom/:id",
+  asyncHandler(async (req, res) => {
+    const data = await deleteCustomChallengeService(currentUserId(req), idParam(req));
+    sendResponse({ res, message: data.message, data });
   }),
 );
 

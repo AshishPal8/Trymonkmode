@@ -44,7 +44,7 @@ export function useConfirm() {
       isOpen={!!options}
       onClose={() => close(false)}
       maxWidth="sm"
-      topAccentColor={options?.destructive ? "#EF4444" : "#0052FF"}
+      topAccentColor={options?.destructive ? "#EF4444" : "var(--primary)"}
     >
       {options && (
         <div className="space-y-4">

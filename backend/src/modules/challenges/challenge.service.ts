@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { db } from "../../config/db.js";
 import { challenges, challengeCheckins, challengeMembers, users } from "../../db/schema.js";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../utils/errors.js";
@@ -16,7 +16,11 @@ import {
   rankStandings,
   type ChallengeMetric,
 } from "./challenge.rules.js";
-import type { CreateChallengeInput } from "./challenge.schema.js";
+import type { CreateChallengeInput, CreateCustomChallengeInput } from "./challenge.schema.js";
+import { friendIdsOf } from "../social/social.friends.service.js";
+import { isPaidTier } from "../billing/billing.plans.js";
+import { UpgradeRequiredError } from "../../utils/errors.js";
+import { sendPushNotificationToUser } from "../notifications/notifications.service.js";
 
 // Admins create challenges; users join them and compete on one leaderboard.
 
@@ -29,7 +33,15 @@ function describe(c: ChallengeRow) {
   const today = todayIn(c.timezone);
   const metric = c.metric as ChallengeMetric;
   return {
-    ...c,
+    id: c.id,
+    title: c.title,
+    description: c.description,
+    emoji: c.emoji,
+    dailyTarget: c.dailyTarget,
+    durationDays: c.durationDays,
+    startDate: c.startDate,
+    endDate: c.endDate,
+    timezone: c.timezone,
     metric,
     metricLabel: METRICS[metric].label,
     phase: phaseOf(today, c.startDate, c.endDate),
@@ -134,7 +146,8 @@ export async function listChallengesService(me: number) {
     .select({ challenge: challenges, memberId: challengeMembers.id })
     .from(challenges)
     .leftJoin(challengeMembers, and(eq(challengeMembers.challengeId, challenges.id), eq(challengeMembers.userId, me)))
-    .where(gte(challenges.endDate, addDays(today, -14)))
+    // Private challenges only show up for the people in them.
+    .where(and(gte(challenges.endDate, addDays(today, -14)), or(eq(challenges.visibility, "public"), isNotNull(challengeMembers.id))))
     .orderBy(asc(challenges.startDate));
 
   const joined = rows.filter((r) => r.memberId !== null).map((r) => r.challenge);
@@ -156,7 +169,7 @@ export async function listChallengesService(me: number) {
   const memberCount = new Map(counts.map((c) => [c.challengeId, c.n]));
   const standingById = new Map(myStandings);
   const summary = (c: ChallengeRow) => {
-    const { lastDay: _lastDay, ...info } = describe(c);
+    const { lastDay: _lastDay, timezone: _tz, today: _today, ...info } = describe(c);
     return { ...info, memberCount: memberCount.get(c.id) ?? 0 };
   };
 
@@ -168,14 +181,17 @@ export async function listChallengesService(me: number) {
 
 export async function getChallengeDetailService(me: number, id: number) {
   const challenge = await getChallenge(id);
+  if (challenge.visibility === "private" && !(await isMember(id, me))) throw new NotFoundError("Challenge not found.");
   const leaderboard = await loadLeaderboard(challenge);
-  const { lastDay: _lastDay, ...info } = describe(challenge);
+  const { lastDay: _lastDay, timezone: _tz, today: _today, ...info } = describe(challenge);
   const mine = leaderboard.find((row) => row.user.id === me) ?? null;
 
   return {
     ...info,
     memberCount: leaderboard.length,
     isMember: !!mine,
+    isPrivate: challenge.visibility === "private",
+    isOwner: challenge.createdBy === me,
     canCheckIn: !!mine && info.metric === "manual" && info.phase === "active",
     leaderboard,
     me: mine,
@@ -187,6 +203,7 @@ export async function getChallengeDetailService(me: number, id: number) {
 export async function joinChallengeService(me: number, id: number) {
   const challenge = await getChallenge(id);
   if (await isMember(id, me)) throw new BadRequestError("You're already in this challenge.");
+  if (challenge.visibility === "private") throw new NotFoundError("Challenge not found.");
   if (describe(challenge).phase === "ended") throw new BadRequestError("This challenge has ended.");
   await assertCanJoinMore(me);
 
@@ -213,4 +230,75 @@ export async function checkInService(me: number, id: number) {
   if (phase !== "active") throw new BadRequestError("This challenge isn't running today.");
   await db.insert(challengeCheckins).values({ challengeId: id, userId: me, day: today }).onConflictDoNothing();
   return getChallengeDetailService(me, id);
+}
+
+/** How many finished challenges this user completed on every single day (for badges). */
+export async function countCompletedChallenges(userId: number): Promise<number> {
+  const today = todayIn(DEFAULT_TIMEZONE);
+  const ended = await db
+    .select({ challenge: challenges })
+    .from(challengeMembers)
+    .innerJoin(challenges, eq(challenges.id, challengeMembers.challengeId))
+    .where(and(eq(challengeMembers.userId, userId), sql`${challenges.endDate} < ${today}`));
+
+  const standings = await Promise.all(ended.map(({ challenge }) => standingOf(challenge, userId)));
+  return standings.filter((s, i) => s.daysDone >= ended[i].challenge.durationDays).length;
+}
+
+// ─── Custom challenges (Pro) ─────────────────────────────────────────────────
+
+const MAX_ACTIVE_CUSTOM = 5;
+
+/** A Pro user's private challenge: they and the friends they pick are in it. */
+export async function createCustomChallengeService(me: number, myName: string, planTier: string, input: CreateCustomChallengeInput) {
+  if (!isPaidTier(planTier)) throw new UpgradeRequiredError("Creating your own challenges is part of Monk Pro.");
+  const today = todayIn(DEFAULT_TIMEZONE);
+  const [{ n }] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(challenges)
+    .where(and(eq(challenges.createdBy, me), eq(challenges.visibility, "private"), gte(challenges.endDate, today)));
+  if (n >= MAX_ACTIVE_CUSTOM) throw new BadRequestError(`You can run up to ${MAX_ACTIVE_CUSTOM} of your own challenges at a time.`);
+
+  const memberIds = [...new Set(input.memberIds)].filter((id) => id !== me);
+  const friends = new Set(await friendIdsOf(me));
+  if (memberIds.some((id) => !friends.has(id))) throw new BadRequestError("You can only invite your friends.");
+
+  const { memberIds: _ids, ...fields } = input;
+  const metric = METRICS[fields.metric];
+  if (fields.dailyTarget > metric.maxTarget) throw new BadRequestError(`Daily target can be at most ${metric.maxTarget} ${metric.label}.`);
+  if (fields.startDate < today || fields.startDate > addDays(today, MAX_START_AHEAD_DAYS)) {
+    throw new BadRequestError(`Start today or within the next ${MAX_START_AHEAD_DAYS} days.`);
+  }
+  const [challenge] = await db
+    .insert(challenges)
+    .values({
+      ...fields,
+      dailyTarget: fields.metric === "manual" ? 1 : fields.dailyTarget,
+      endDate: endDateFor(fields.startDate, fields.durationDays),
+      timezone: DEFAULT_TIMEZONE,
+      createdBy: me,
+      visibility: "private",
+    })
+    .returning();
+  await db.insert(challengeMembers).values([me, ...memberIds].map((userId) => ({ challengeId: challenge.id, userId }))).onConflictDoNothing();
+
+  for (const userId of memberIds) {
+    sendPushNotificationToUser(userId, {
+      title: `${challenge.emoji} ${myName} challenged you!`,
+      body: `"${challenge.title}" starts ${challenge.startDate}. You're in.`,
+      type: "social",
+      data: { moduleId: "challenges" },
+    }).catch(() => {});
+  }
+  return getChallengeDetailService(me, challenge.id);
+}
+
+/** The creator can delete their own private challenge. */
+export async function deleteCustomChallengeService(me: number, id: number) {
+  const removed = await db
+    .delete(challenges)
+    .where(and(eq(challenges.id, id), eq(challenges.createdBy, me), eq(challenges.visibility, "private")))
+    .returning({ id: challenges.id });
+  if (!removed.length) throw new NotFoundError("Challenge not found.");
+  return { message: "Challenge deleted." };
 }

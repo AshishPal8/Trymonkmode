@@ -6,214 +6,190 @@ import {
   CheckSquare,
   Zap,
   Calendar as CalendarIcon,
-  DollarSign,
+  IndianRupee,
   Target,
   Bookmark,
   Sparkles,
   FileText,
   Check,
+  X,
 } from "lucide-react";
 import { getTodayDateString } from "@/lib/utils";
-import { PriorityLevel, GoalItem } from "@/lib/types";
+import type { PriorityLevel, TaskRecurrence, TransactionItem } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { CustomSelect } from "@/components/ui/select";
 import { CustomDatePicker } from "@/components/ui/date-picker";
 import { CustomTimePicker } from "@/components/ui/time-picker";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { ChipChoice } from "@/components/ui/chip-choice";
+import { PriorityPicker } from "@/components/tasks/PriorityPicker";
 import { NOTE_COLORS } from "@/modules/notes/NotesView";
+import { EVERY_DAY, HABIT_COLORS, HabitColorPicker } from "@/modules/habits/HabitFields";
+import { PAYMENT_METHODS, TX_CATEGORIES } from "@/modules/finance/financeOptions";
+import { AmountInput, TypeToggle } from "@/modules/finance/AmountInput";
+import { categoryFromUrl } from "@/modules/bookmarks/linkPreview";
 
+type Tab = "task" | "note" | "habit" | "event" | "expense" | "goal" | "bookmark";
+type Repeat = "none" | TaskRecurrence["freq"];
+
+const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
+  { id: "task", label: "Task", icon: CheckSquare },
+  { id: "note", label: "Note", icon: FileText },
+  { id: "habit", label: "Habit", icon: Zap },
+  { id: "event", label: "Event", icon: CalendarIcon },
+  { id: "expense", label: "Finance", icon: IndianRupee },
+  { id: "goal", label: "Goal", icon: Target },
+  { id: "bookmark", label: "Resource", icon: Bookmark },
+];
+
+const REPEATS: Repeat[] = ["none", "daily", "weekdays", "weekly", "monthly"];
+const REPEAT_LABEL: Record<Repeat, string> = { none: "Never", daily: "Daily", weekdays: "Weekdays", weekly: "Weekly", monthly: "Monthly" };
+
+const LABEL = "block text-xs font-semibold text-muted-foreground mb-1.5";
+const TEXTAREA =
+  "w-full px-3.5 py-2.5 rounded-xl bg-muted/50 border border-border text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary resize-none";
+
+/** The same short forms as each page, in one place. */
 export function QuickAddModal() {
-  const {
-    isQuickAddOpen,
-    closeQuickAdd,
-    addTask,
-    addHabit,
-    addCalendarEvent,
-    addTransaction,
-    addGoal,
-    addBookmark,
-    addNote,
-  } = useApp();
+  const { isQuickAddOpen, closeQuickAdd, addTask, addHabit, addCalendarEvent, addTransaction, addGoal, addBookmark, addNote, habits } = useApp();
+  const [activeTab, setActiveTab] = useState<Tab>("task");
 
-  const [activeTab, setActiveTab] = useState<
-    "task" | "note" | "habit" | "event" | "expense" | "goal" | "bookmark"
-  >("task");
-
-  // Task state
+  // Task: title, notes, priority, date, time, repeat
   const [taskTitle, setTaskTitle] = useState("");
   const [taskDesc, setTaskDesc] = useState("");
-  const [taskPriority, setTaskPriority] = useState<PriorityLevel>("P1");
+  const [taskPriority, setTaskPriority] = useState<PriorityLevel>("P2");
   const [taskDueDate, setTaskDueDate] = useState(getTodayDateString());
-  const [taskDueTime, setTaskDueTime] = useState("12:00");
-  const [taskCategory, setTaskCategory] = useState("Work");
-  const [taskTags, setTaskTags] = useState("#Focus");
+  const [taskDueTime, setTaskDueTime] = useState("");
+  const [taskRepeat, setTaskRepeat] = useState<Repeat>("none");
 
-  // Note state
+  // Note: title, text, colour
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
   const [noteColor, setNoteColor] = useState(NOTE_COLORS[0].hex);
 
-  // Habit state
+  // Habit: name and colour
   const [habitTitle, setHabitTitle] = useState("");
-  const [habitTimeFrom, setHabitTimeFrom] = useState("07:00");
-  const [habitTimeTo, setHabitTimeTo] = useState("07:30");
-  const [habitCategory, setHabitCategory] = useState<
-    "Fitness" | "Health" | "Mindset" | "Learning" | "Work"
-  >("Health");
+  const [habitColor, setHabitColor] = useState<string | null>(null);
 
-  // Calendar Event state
+  // Event
   const [eventTitle, setEventTitle] = useState("");
   const [eventDate, setEventDate] = useState(getTodayDateString());
   const [eventStart, setEventStart] = useState("10:00");
   const [eventEnd, setEventEnd] = useState("11:00");
-  const [eventCategory, setEventCategory] = useState<
-    "deep-work" | "meeting" | "fitness" | "personal" | "learning"
-  >("deep-work");
 
-  // Expense state
+  // Money: type, amount, what for, category, paid with, date
   const [txTitle, setTxTitle] = useState("");
   const [txAmount, setTxAmount] = useState("");
-  const [txType, setTxType] = useState<"expense" | "income">("expense");
-  const [txCategory, setTxCategory] = useState<
-    | "Salary"
-    | "Food"
-    | "Transport"
-    | "Tech & Subscriptions"
-    | "Rent"
-    | "Health"
-    | "Shopping"
-  >("Food");
+  const [txType, setTxType] = useState<TransactionItem["type"]>("expense");
+  const [txCategory, setTxCategory] = useState<TransactionItem["category"]>("Food");
+  const [txPayment, setTxPayment] = useState<TransactionItem["paymentMethod"]>("UPI");
   const [txDate, setTxDate] = useState(getTodayDateString());
 
-  // Goal state
+  // Goal: title, deadline, milestones
   const [goalTitle, setGoalTitle] = useState("");
-  const [goalCategory, setGoalCategory] =
-    useState<GoalItem["category"]>("Career");
-  const [goalTimeframe, setGoalTimeframe] =
-    useState<GoalItem["timeframe"]>("yearly");
-  const [goalTargetMetric, setGoalTargetMetric] = useState("");
-  const [goalDeadline, setGoalDeadline] = useState("2026-12-31");
+  const [goalDeadline, setGoalDeadline] = useState("");
   const [goalMilestonesInput, setGoalMilestonesInput] = useState("");
 
-  // Bookmark state
+  // Resource: link and optional title
   const [bmTitle, setBmTitle] = useState("");
   const [bmUrl, setBmUrl] = useState("");
-  const [bmCategory, setBmCategory] = useState<
-    "Websites" | "YouTube" | "Articles" | "GitHub" | "Courses" | "Books"
-  >("Websites");
 
   if (!isQuickAddOpen) return null;
+
+  // New habits get the next colour in line unless the user picks one.
+  const habitColorValue = habitColor ?? HABIT_COLORS[habits.length % HABIT_COLORS.length];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (activeTab === "task" && taskTitle.trim()) {
+      const weekday = new Date(`${taskDueDate}T12:00:00`).getDay();
       addTask({
         title: taskTitle.trim(),
         description: taskDesc.trim() || undefined,
         priority: taskPriority,
         dueDate: taskDueDate,
-        dueTime: taskDueTime,
-        category: taskCategory,
-        tags: taskTags
-          .split(" ")
-          .filter((t) => t.startsWith("#") || t.length > 0),
+        dueTime: taskDueTime || undefined,
+        recurrence: taskRepeat === "none" ? null : taskRepeat === "weekly" ? { freq: "weekly", days: [weekday] } : { freq: taskRepeat },
+        category: "Work",
+        tags: [],
         subtasks: [],
         completed: false,
-        quadrant:
-          taskPriority === "P1" ? "urgent-important" : "notUrgent-important",
+        quadrant: taskPriority === "P1" ? "urgent-important" : "notUrgent-important",
       });
       setTaskTitle("");
       setTaskDesc("");
-    } else if (activeTab === "note" && noteTitle.trim() && noteContent.trim()) {
+      setTaskDueTime("");
+      setTaskRepeat("none");
+    } else if (activeTab === "note" && (noteTitle.trim() || noteContent.trim())) {
       addNote({
-        title: noteTitle.trim(),
-        content: noteContent.trim(),
+        title: noteTitle.trim() || noteContent.trim().split("\n")[0].slice(0, 80),
+        content: noteContent.trim() || noteTitle.trim(),
         color: noteColor,
         isPinned: false,
-        tags: ["#QuickNote"],
+        tags: [],
       });
       setNoteTitle("");
       setNoteContent("");
     } else if (activeTab === "habit" && habitTitle.trim()) {
       addHabit({
         title: habitTitle.trim(),
-        timeFrom: habitTimeFrom,
-        timeTo: habitTimeTo,
+        color: habitColorValue,
+        targetDays: EVERY_DAY,
         priority: "high",
-        category: habitCategory,
-        color:
-          habitCategory === "Fitness"
-            ? "#EC4899"
-            : habitCategory === "Work"
-              ? "#0052FF"
-              : "#22C55E",
+        category: "Health",
         icon: "Zap",
-        targetDays: [0, 1, 2, 3, 4, 5, 6],
       });
       setHabitTitle("");
+      setHabitColor(null);
     } else if (activeTab === "event" && eventTitle.trim()) {
-      const colors: Record<string, string> = {
-        "deep-work": "#8B5CF6",
-        meeting: "#0052FF",
-        fitness: "#EC4899",
-        personal: "#22C55E",
-        learning: "#F59E0B",
-      };
       addCalendarEvent({
         title: eventTitle.trim(),
         date: eventDate,
         startTime: eventStart,
         endTime: eventEnd,
-        category: eventCategory,
-        color: colors[eventCategory] || "#0052FF",
+        category: "personal",
+        color: "#0052FF",
       });
       setEventTitle("");
-    } else if (activeTab === "expense" && txTitle.trim() && txAmount) {
+    } else if (activeTab === "expense" && txTitle.trim() && Number(txAmount) > 0) {
       addTransaction({
         title: txTitle.trim(),
         amount: parseFloat(txAmount) || 0,
         category: txCategory,
         type: txType,
         date: txDate,
-        time: new Date().toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        paymentMethod: "Credit Card",
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        paymentMethod: txPayment,
       });
       setTxTitle("");
       setTxAmount("");
       setTxDate(getTodayDateString());
     } else if (activeTab === "goal" && goalTitle.trim()) {
-      const parsedMilestones = goalMilestonesInput
-        .split("\n")
-        .map((m) => m.trim())
-        .filter((m) => m.length > 0)
-        .map((title) => ({ title }));
-
       addGoal({
         title: goalTitle.trim(),
-        category: goalCategory,
-        timeframe: goalTimeframe,
+        category: "Personal",
+        timeframe: "yearly",
         deadline: goalDeadline || null,
-        description: goalTargetMetric.trim() || undefined,
         kind: "project",
-        milestones: parsedMilestones,
+        milestones: goalMilestonesInput
+          .split("\n")
+          .map((m) => m.trim())
+          .filter(Boolean)
+          .map((title) => ({ title })),
       });
       setGoalTitle("");
-      setGoalTargetMetric("");
+      setGoalDeadline("");
       setGoalMilestonesInput("");
-    } else if (activeTab === "bookmark" && bmTitle.trim() && bmUrl.trim()) {
+    } else if (activeTab === "bookmark" && bmUrl.trim()) {
+      const url = /^https?:\/\//i.test(bmUrl.trim()) ? bmUrl.trim() : `https://${bmUrl.trim()}`;
+      const category = categoryFromUrl(url);
       addBookmark({
         title: bmTitle.trim(),
-        url: bmUrl.trim().startsWith("http")
-          ? bmUrl.trim()
-          : `https://${bmUrl.trim()}`,
-        category: bmCategory,
-        type: "link",
-        tags: ["#Saved"],
+        url,
+        category,
+        type: category === "YouTube" ? "video" : category === "GitHub" ? "repo" : "link",
+        tags: [],
         isFavorite: false,
         isRead: false,
       });
@@ -225,26 +201,10 @@ export function QuickAddModal() {
   };
 
   return (
-    <Modal
-      isOpen={isQuickAddOpen}
-      onClose={closeQuickAdd}
-      title="Quick Create"
-      description="Create tasks, notes, habits, events, or resources in seconds."
-      icon={<Sparkles className="w-4 h-4" />}
-      topAccentColor="#0052FF"
-      maxWidth="lg"
-    >
-      {/* Tab Selectors */}
-      <div className="flex items-center gap-1.5 pt-1 overflow-x-auto pb-2 border-b border-border/60">
-        {[
-          { id: "task", label: "Task", icon: CheckSquare },
-          { id: "note", label: "Note", icon: FileText },
-          { id: "habit", label: "Habit", icon: Zap },
-          { id: "event", label: "Event", icon: CalendarIcon },
-          { id: "expense", label: "Finance", icon: DollarSign },
-          { id: "goal", label: "Goal", icon: Target },
-          { id: "bookmark", label: "Resource", icon: Bookmark },
-        ].map((tab) => {
+    <Modal isOpen={isQuickAddOpen} onClose={closeQuickAdd} title="Quick add" icon={<Sparkles className="w-4 h-4" />} topAccentColor="var(--primary)" maxWidth="lg">
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 pt-1 pb-2 border-b border-border/60">
+        {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
@@ -253,11 +213,9 @@ export function QuickAddModal() {
               type="button"
               variant={isActive ? "default" : "ghost"}
               size="sm"
-              onClick={() => setActiveTab(tab.id as typeof activeTab)}
+              onClick={() => setActiveTab(tab.id)}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition cursor-pointer ${
-                isActive
-                  ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted font-semibold"
+                isActive ? "bg-primary text-primary-foreground shadow-xs font-bold" : "text-muted-foreground hover:text-foreground hover:bg-muted font-semibold"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -267,251 +225,91 @@ export function QuickAddModal() {
         })}
       </div>
 
-      {/* Form Body */}
-      <form
-        onSubmit={handleSubmit}
-        className="pt-4 space-y-4 max-h-[65vh] overflow-y-auto px-1.5 py-1"
-      >
-        {/* TASK TAB */}
+      <form onSubmit={handleSubmit} className="pt-4 space-y-4 px-1 py-1">
         {activeTab === "task" && (
           <>
+            <Input autoFocus type="text" required value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="What do you need to do?" />
+            <textarea rows={2} value={taskDesc} onChange={(e) => setTaskDesc(e.target.value)} placeholder="Notes (optional)" className={TEXTAREA} />
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Task Title
-              </label>
-              <Input
-                type="text"
-                required
-                value={taskTitle}
-                onChange={(e) => setTaskTitle(e.target.value)}
-                placeholder="e.g. Complete Quarterly Review"
-              />
+              <label className={LABEL}>Priority</label>
+              <PriorityPicker value={taskPriority} onChange={setTaskPriority} />
             </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Priority
-                </label>
-                <CustomSelect
-                  value={taskPriority}
-                  onChange={(val) => setTaskPriority(val as PriorityLevel)}
-                  options={[
-                    { value: "P1", label: "P1 - Urgent & Important" },
-                    { value: "P2", label: "P2 - Important Focus" },
-                    { value: "P3", label: "P3 - Urgent Delegation" },
-                    { value: "P4", label: "P4 - Low Priority" },
-                  ]}
-                />
+                <label className={LABEL}>Due date</label>
+                <CustomDatePicker value={taskDueDate} onChange={(val) => setTaskDueDate(val || getTodayDateString())} />
               </div>
               <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Due Date
-                </label>
-                <CustomDatePicker
-                  value={taskDueDate}
-                  onChange={(val) =>
-                    setTaskDueDate(val || getTodayDateString())
-                  }
-                />
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-muted-foreground">Time (optional)</label>
+                  {taskDueTime && (
+                    <button type="button" onClick={() => setTaskDueTime("")} className="text-[10px] text-muted-foreground hover:text-rose-500 flex items-center gap-0.5 cursor-pointer">
+                      <X className="w-2.5 h-2.5" /> Clear
+                    </button>
+                  )}
+                </div>
+                <CustomTimePicker value={taskDueTime} onChange={setTaskDueTime} />
               </div>
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Due Time
-                </label>
-                <CustomTimePicker
-                  value={taskDueTime}
-                  onChange={setTaskDueTime}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Category
-                </label>
-                <Input
-                  type="text"
-                  value={taskCategory}
-                  onChange={(e) => setTaskCategory(e.target.value)}
-                  placeholder="e.g. Strategy"
-                />
-              </div>
-            </div>
-
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Tags
-              </label>
-              <Input
-                type="text"
-                value={taskTags}
-                onChange={(e) => setTaskTags(e.target.value)}
-                placeholder="#Work #Sprint"
-              />
+              <label className={LABEL}>Repeat</label>
+              <ChipChoice value={taskRepeat} onChange={setTaskRepeat} options={REPEATS} label={(r) => REPEAT_LABEL[r]} />
             </div>
           </>
         )}
 
-        {/* NOTE TAB */}
         {activeTab === "note" && (
           <>
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Note Title
-              </label>
-              <Input
-                type="text"
-                required
-                value={noteTitle}
-                onChange={(e) => setNoteTitle(e.target.value)}
-                placeholder="e.g. Architecture Principles"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Content
-              </label>
-              <textarea
-                rows={3}
-                required
-                value={noteContent}
-                onChange={(e) => setNoteContent(e.target.value)}
-                placeholder="Write your note, checklist, or instructions..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-muted/60 border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-[#0052FF] resize-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Color Theme
-              </label>
-              <div className="flex items-center justify-between p-2 rounded-2xl bg-muted/40 border border-border">
-                {NOTE_COLORS.map((c) => {
-                  const isSelected = noteColor === c.hex;
-                  return (
-                    <button
-                      key={c.hex}
-                      type="button"
-                      onClick={() => setNoteColor(c.hex)}
-                      title={c.name}
-                      style={{ backgroundColor: c.hex }}
-                      className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                        isSelected
-                          ? "scale-120 shadow-md ring-3 ring-foreground"
-                          : "opacity-70 hover:opacity-100 hover:scale-105"
-                      }`}
-                    >
-                      {isSelected && (
-                        <Check
-                          className="w-4 h-4 text-white drop-shadow-xs"
-                          strokeWidth={3}
-                        />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+            <Input autoFocus type="text" value={noteTitle} onChange={(e) => setNoteTitle(e.target.value)} placeholder="Title (optional)" />
+            <textarea rows={4} value={noteContent} onChange={(e) => setNoteContent(e.target.value)} placeholder="Write anything…" className={TEXTAREA} />
+            <div className="flex items-center gap-2">
+              {NOTE_COLORS.map((c) => {
+                const isSelected = noteColor === c.hex;
+                return (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    onClick={() => setNoteColor(c.hex)}
+                    title={c.name}
+                    aria-label={c.name}
+                    style={{ backgroundColor: c.hex }}
+                    className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer border border-black/10 ${
+                      isSelected ? "ring-2 ring-offset-2 ring-offset-card ring-foreground" : "opacity-80 hover:opacity-100"
+                    }`}
+                  >
+                    {isSelected && <Check className="w-3.5 h-3.5 text-foreground" strokeWidth={3} />}
+                  </button>
+                );
+              })}
             </div>
           </>
         )}
 
-        {/* HABIT TAB */}
         {activeTab === "habit" && (
           <>
+            <Input autoFocus type="text" required maxLength={255} value={habitTitle} onChange={(e) => setHabitTitle(e.target.value)} placeholder="e.g. Drink 8 glasses of water" />
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Habit Title
-              </label>
-              <Input
-                type="text"
-                required
-                value={habitTitle}
-                onChange={(e) => setHabitTitle(e.target.value)}
-                placeholder="e.g. Read 20 Pages of Non-Fiction"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Category
-                </label>
-                <CustomSelect
-                  value={habitCategory}
-                  onChange={(val) => setHabitCategory(val as any)}
-                  options={[
-                    { value: "Health", label: "Health" },
-                    { value: "Fitness", label: "Fitness" },
-                    { value: "Work", label: "Work" },
-                    { value: "Mindset", label: "Mindset" },
-                    { value: "Learning", label: "Learning" },
-                  ]}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                    Start
-                  </label>
-                  <CustomTimePicker
-                    value={habitTimeFrom}
-                    onChange={setHabitTimeFrom}
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                    End
-                  </label>
-                  <CustomTimePicker
-                    value={habitTimeTo}
-                    onChange={setHabitTimeTo}
-                  />
-                </div>
-              </div>
+              <label className={LABEL}>Colour</label>
+              <HabitColorPicker value={habitColorValue} onChange={setHabitColor} />
             </div>
           </>
         )}
 
-        {/* EVENT TAB */}
         {activeTab === "event" && (
           <>
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Event Title
-              </label>
-              <Input
-                type="text"
-                required
-                value={eventTitle}
-                onChange={(e) => setEventTitle(e.target.value)}
-                placeholder="e.g. Product Strategy Meeting"
-              />
-            </div>
-
+            <Input autoFocus type="text" required value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="e.g. Call with mentor" />
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Date
-                </label>
+                <label className={LABEL}>Date</label>
                 <CustomDatePicker value={eventDate} onChange={setEventDate} />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                    Start
-                  </label>
-                  <CustomTimePicker
-                    value={eventStart}
-                    onChange={setEventStart}
-                  />
+                  <label className={LABEL}>Start</label>
+                  <CustomTimePicker value={eventStart} onChange={setEventStart} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                    End
-                  </label>
+                  <label className={LABEL}>End</label>
                   <CustomTimePicker value={eventEnd} onChange={setEventEnd} />
                 </div>
               </div>
@@ -519,184 +317,58 @@ export function QuickAddModal() {
           </>
         )}
 
-        {/* EXPENSE TAB */}
         {activeTab === "expense" && (
           <>
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Description / Merchant
-              </label>
-              <Input
-                type="text"
-                required
-                value={txTitle}
-                onChange={(e) => setTxTitle(e.target.value)}
-                placeholder="e.g. AWS Cloud Cluster"
-              />
+            <TypeToggle
+              value={txType}
+              onChange={(t) => {
+                setTxType(t);
+                setTxCategory(TX_CATEGORIES[t][0]);
+              }}
+            />
+            <AmountInput key={txType} value={txAmount} onChange={setTxAmount} tone={txType} />
+            <div className="grid grid-cols-[1fr_auto] gap-2">
+              <Input type="text" required value={txTitle} onChange={(e) => setTxTitle(e.target.value)} placeholder={txType === "expense" ? "What for? e.g. Lunch" : "From? e.g. Salary"} />
+              <CustomDatePicker value={txDate} onChange={setTxDate} className="w-36" />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Amount ($)
-                </label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={txAmount}
-                  onChange={(e) => setTxAmount(e.target.value)}
-                  placeholder="49.00"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Transaction Date
-                </label>
-                <CustomDatePicker value={txDate} onChange={setTxDate} />
-              </div>
+            <div>
+              <label className={LABEL}>Category</label>
+              <ChipChoice value={txCategory} onChange={setTxCategory} options={TX_CATEGORIES[txType]} />
+            </div>
+            <div>
+              <label className={LABEL}>{txType === "expense" ? "Paid with" : "Received via"}</label>
+              <ChipChoice value={txPayment} onChange={setTxPayment} options={PAYMENT_METHODS} />
             </div>
           </>
         )}
 
-        {/* GOAL TAB */}
         {activeTab === "goal" && (
           <>
+            <Input autoFocus type="text" required value={goalTitle} onChange={(e) => setGoalTitle(e.target.value)} placeholder="What do you want to achieve?" />
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Goal Title
-              </label>
-              <Input
-                type="text"
-                required
-                value={goalTitle}
-                onChange={(e) => setGoalTitle(e.target.value)}
-                placeholder="e.g. Master System Design & Scale to 10k RPS"
-              />
+              <label className={LABEL}>Deadline (optional)</label>
+              <CustomDatePicker value={goalDeadline} onChange={setGoalDeadline} placeholder="No deadline" />
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Category
-                </label>
-                <CustomSelect
-                  value={goalCategory}
-                  onChange={(val) =>
-                    setGoalCategory(val as GoalItem["category"])
-                  }
-                  options={[
-                    { value: "Career", label: "Career & Tech" },
-                    { value: "Learning", label: "Learning" },
-                    { value: "Fitness", label: "Fitness" },
-                    { value: "Finance", label: "Finance" },
-                    { value: "Personal", label: "Personal" },
-                  ]}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Timeframe
-                </label>
-                <CustomSelect
-                  value={goalTimeframe}
-                  onChange={(val) =>
-                    setGoalTimeframe(val as GoalItem["timeframe"])
-                  }
-                  options={[
-                    { value: "yearly", label: "Yearly Vision" },
-                    { value: "monthly", label: "Monthly Target" },
-                    { value: "weekly", label: "Weekly Milestone" },
-                  ]}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Target Metric (Optional)
-                </label>
-                <Input
-                  type="text"
-                  placeholder="e.g. $50k ARR or 10k Users"
-                  value={goalTargetMetric}
-                  onChange={(e) => setGoalTargetMetric(e.target.value)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                  Target Deadline
-                </label>
-                <CustomDatePicker
-                  value={goalDeadline}
-                  onChange={setGoalDeadline}
-                />
-              </div>
-            </div>
-
             <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Key Milestones (One per line)
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Design Distributed Cache&#10;Implement Raft Consensus&#10;Load test 100k RPS"
-                value={goalMilestonesInput}
-                onChange={(e) => setGoalMilestonesInput(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-muted/50 dark:bg-muted/30 border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary/30 text-foreground resize-none leading-relaxed transition"
-              />
+              <label className={LABEL}>Milestones (one per line, optional)</label>
+              <textarea rows={3} value={goalMilestonesInput} onChange={(e) => setGoalMilestonesInput(e.target.value)} className={TEXTAREA} />
             </div>
           </>
         )}
 
-        {/* BOOKMARK TAB */}
         {activeTab === "bookmark" && (
           <>
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                Resource Title
-              </label>
-              <Input
-                type="text"
-                required
-                value={bmTitle}
-                onChange={(e) => setBmTitle(e.target.value)}
-                placeholder="e.g. Bun Performance Guide"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1.5">
-                URL
-              </label>
-              <Input
-                type="url"
-                required
-                value={bmUrl}
-                onChange={(e) => setBmUrl(e.target.value)}
-                placeholder="https://bun.sh/docs"
-              />
-            </div>
+            <Input autoFocus type="text" inputMode="url" required value={bmUrl} onChange={(e) => setBmUrl(e.target.value)} placeholder="Paste a link: YouTube, article, GitHub…" />
+            <Input type="text" maxLength={255} value={bmTitle} onChange={(e) => setBmTitle(e.target.value)} placeholder="Title (optional, we'll use the page's)" />
           </>
         )}
 
-        {/* Submit Actions */}
         <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={closeQuickAdd}
-            className="text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer"
-          >
+          <Button type="button" variant="outline" onClick={closeQuickAdd} className="text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer">
             Cancel
           </Button>
-          <Button
-            type="submit"
-            className="bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold px-5 py-2 rounded-xl shadow-md transition cursor-pointer flex items-center gap-1.5"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Create Item</span>
+          <Button type="submit" className="text-xs font-bold px-5 py-2 rounded-xl cursor-pointer">
+            Add
           </Button>
         </div>
       </form>

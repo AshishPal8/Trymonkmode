@@ -1,3 +1,10 @@
+import { validateBlockedBy } from "./tasks.service.js";
+import { isPaidTier } from "../billing/billing.plans.js";
+import { UpgradeRequiredError } from "../../utils/errors.js";
+import { assertCanAdd } from "../billing/entitlements.js";
+import { db } from "../../config/db.js";
+import { tasks } from "../../db/schema.js";
+import { and, eq } from "drizzle-orm";
 import { Request, Response, NextFunction } from "express";
 import {
   getTasksService,
@@ -42,6 +49,11 @@ export async function createTaskHandler(
 ) {
   try {
     const clientTz = req.headers["x-timezone"] as string | undefined;
+    if (req.body.recurrence) await assertCanAdd(req.user!, "recurringTasks");
+    if (req.body.blockedBy?.length) {
+      if (!isPaidTier(req.user!.planTier)) throw new UpgradeRequiredError("Task dependencies are part of Monk Pro.");
+      req.body.blockedBy = await validateBlockedBy(req.user!.userId, null, req.body.blockedBy);
+    }
     const task = await createTaskService(req.user!.userId, req.body, clientTz);
     return sendResponse({
       res,
@@ -62,6 +74,15 @@ export async function updateTaskHandler(
   try {
     const id = parseInt(req.params.id as string, 10);
     const clientTz = req.headers["x-timezone"] as string | undefined;
+    if (req.body.blockedBy?.length) {
+      if (!isPaidTier(req.user!.planTier)) throw new UpgradeRequiredError("Task dependencies are part of Monk Pro.");
+      req.body.blockedBy = await validateBlockedBy(req.user!.userId, id, req.body.blockedBy);
+    }
+    // Turning a one-off task into a repeating one counts toward the limit.
+    if (req.body.recurrence) {
+      const [row] = await db.select({ r: tasks.recurrence }).from(tasks).where(and(eq(tasks.id, id), eq(tasks.userId, req.user!.userId))).limit(1);
+      if (row && !row.r) await assertCanAdd(req.user!, "recurringTasks");
+    }
     const task = await updateTaskService(
       req.user!.userId,
       id,

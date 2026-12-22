@@ -1,5 +1,8 @@
 "use client";
 
+import { AccentPicker } from "./AccentPicker";
+import { AvatarFramePicker, CalendarSyncCard } from "./ProExtras";
+
 import React, { useState, useEffect } from "react";
 import { useApp } from "@/lib/store";
 import { ActiveModuleId } from "@/lib/types";
@@ -23,6 +26,8 @@ import {
   Smartphone,
   Info,
   ChevronRight,
+  Award,
+  Crown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { triggerCelebrationConfetti } from "@/lib/utils";
@@ -32,6 +37,9 @@ import { Input } from "@/components/ui/input";
 import { ImageUpload } from "@/components/common/ImageUpload";
 import { toast } from "@/components/ui/toast";
 import { requestAndRegisterFCMToken } from "@/lib/firebase";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
+import { BadgeCollection } from "@/modules/achievements/BadgeCollection";
+import { BillingTab } from "@/components/billing/BillingTab";
 
 const OS_INSTRUCTIONS = [
   {
@@ -105,7 +113,7 @@ export function UserProfileModal() {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<
-    "profile" | "preferences" | "favorites"
+    "profile" | "preferences" | "favorites" | "badges" | "plan"
   >("profile");
   const [selectedOs, setSelectedOs] = useState<string>("mac");
   const [name, setName] = useState(user.name);
@@ -243,33 +251,22 @@ export function UserProfileModal() {
       title="User Profile & Preferences"
       description="Manage personal details, theme, and shortcuts"
       icon={<User className="w-4 h-4" />}
-      topAccentColor="#0052FF"
+      topAccentColor="var(--primary)"
       maxWidth="xl"
     >
       {/* Tab Navigation */}
-      <div className="flex items-center gap-1.5 pt-1 pb-2 border-b border-border/60">
-        {[
-          { id: "profile", label: "Profile Details", icon: User },
-          { id: "preferences", label: "Preferences & Theme", icon: Sparkles },
-          { id: "favorites", label: "Sidebar Favorites", icon: Star },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as typeof activeTab)}
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                isActive
-                  ? "bg-[#0052FF] text-white shadow-sm font-bold"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
-              }`}
-            >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+      <div className="pt-1 pb-2 border-b border-border/60 overflow-x-auto">
+        <SegmentedTabs
+          value={activeTab}
+          onChange={setActiveTab}
+          options={[
+            { value: "profile", label: "Profile", icon: <User className="w-3.5 h-3.5" /> },
+            { value: "preferences", label: "Preferences", icon: <Sparkles className="w-3.5 h-3.5" /> },
+            { value: "favorites", label: "Favorites", icon: <Star className="w-3.5 h-3.5" /> },
+            { value: "badges", label: "Badges", icon: <Award className="w-3.5 h-3.5" /> },
+            { value: "plan", label: "Plan", icon: <Crown className="w-3.5 h-3.5" /> },
+          ]}
+        />
       </div>
 
       {/* Modal Body Form */}
@@ -287,14 +284,15 @@ export function UserProfileModal() {
                   name={name || user.name || "Member"}
                   avatarUrl={avatar}
                   size="lg"
-                  className="border-2 border-[#0052FF] shadow-sm shrink-0"
+                  frame={user.avatarFrame}
+                  className="border-2 border-primary shadow-sm shrink-0"
                 />
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-sm font-bold text-foreground">
                       {name}
                     </h3>
-                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-500/10 text-[#0052FF] flex items-center gap-1">
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-500/10 text-primary flex items-center gap-1">
                       <ShieldCheck className="w-3 h-3" />
                       <span>
                         {user.role === "superadmin" ? "Superadmin" : "User"}
@@ -305,7 +303,7 @@ export function UserProfileModal() {
                     {title}
                   </p>
                   <div className="flex items-center gap-3 mt-1.5 text-[11px] text-muted-foreground font-mono">
-                    <span className="flex items-center gap-1 text-[#0052FF] font-bold">
+                    <span className="flex items-center gap-1 text-primary font-bold">
                       <Flame className="w-3 h-3 fill-current" />
                       <span>{user.streak}d streak</span>
                     </span>
@@ -385,7 +383,7 @@ export function UserProfileModal() {
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Tell TryMonkMode about your goals..."
-                className="w-full px-3.5 py-2 rounded-xl bg-muted border border-border text-xs focus:outline-none focus:ring-2 focus:ring-[#0052FF] text-foreground"
+                className="w-full px-3.5 py-2 rounded-xl bg-muted border border-border text-xs focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
               />
             </div>
           </div>
@@ -405,7 +403,7 @@ export function UserProfileModal() {
                     Select your interface visual appearance
                   </p>
                 </div>
-                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#0052FF]/10 text-[#0052FF]">
+                <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-primary/10 text-primary">
                   {theme}
                 </span>
               </div>
@@ -416,7 +414,7 @@ export function UserProfileModal() {
                   onClick={() => setTheme("light", true)}
                   className={`p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition cursor-pointer ${
                     theme === "light"
-                      ? "bg-[#0052FF] text-white border-transparent shadow-md"
+                      ? "bg-primary text-white border-transparent shadow-md"
                       : "bg-muted text-muted-foreground hover:text-foreground border-border"
                   }`}
                 >
@@ -429,7 +427,7 @@ export function UserProfileModal() {
                   onClick={() => setTheme("dark", true)}
                   className={`p-3 rounded-xl border flex items-center justify-center gap-2 text-xs font-bold transition cursor-pointer ${
                     theme === "dark"
-                      ? "bg-[#0052FF] text-white border-transparent shadow-md"
+                      ? "bg-primary text-white border-transparent shadow-md"
                       : "bg-muted text-muted-foreground hover:text-foreground border-border"
                   }`}
                 >
@@ -439,13 +437,17 @@ export function UserProfileModal() {
               </div>
             </div>
 
+            <AccentPicker />
+            <AvatarFramePicker />
+            <CalendarSyncCard />
+
             {/* Toggles Strip */}
             <div className="space-y-3">
               {/* Notifications */}
               <div className="p-3.5 rounded-2xl bg-muted/60 border border-border space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-blue-500/10 text-[#0052FF]">
+                    <div className="p-2 rounded-xl bg-blue-500/10 text-primary">
                       <Bell className="w-4 h-4" />
                     </div>
                     <div>
@@ -464,7 +466,7 @@ export function UserProfileModal() {
                     onChange={(e) =>
                       handleToggleNotifications(e.target.checked)
                     }
-                    className="w-4 h-4 accent-[#0052FF] cursor-pointer"
+                    className="w-4 h-4 accent-primary cursor-pointer"
                   />
                 </div>
 
@@ -516,7 +518,7 @@ export function UserProfileModal() {
                         onChange={(e) =>
                           handleToggleReminderType(opt.key, e.target.checked)
                         }
-                        className="w-4 h-4 accent-[#0052FF] cursor-pointer disabled:opacity-50"
+                        className="w-4 h-4 accent-primary cursor-pointer disabled:opacity-50"
                       />
                     </label>
                   ))}
@@ -526,7 +528,7 @@ export function UserProfileModal() {
                 <div className="pt-3 border-t border-border/60 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-                      <Info className="w-3.5 h-3.5 text-[#0052FF]" />
+                      <Info className="w-3.5 h-3.5 text-primary" />
                       <span>Allow device notifications from OS settings:</span>
                     </div>
                   </div>
@@ -543,7 +545,7 @@ export function UserProfileModal() {
                           onClick={() => setSelectedOs(os.id)}
                           className={`flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
                             isSelected
-                              ? "bg-[#0052FF] text-white shadow-xs"
+                              ? "bg-primary text-white shadow-xs"
                               : "text-muted-foreground hover:text-foreground hover:bg-muted"
                           }`}
                         >
@@ -562,13 +564,13 @@ export function UserProfileModal() {
                     return (
                       <div className="p-3 rounded-xl bg-background/50 border border-border/50 text-[11px] space-y-1.5">
                         <div className="font-bold text-foreground flex items-center gap-1.5 text-xs">
-                          <activeOs.icon className="w-3.5 h-3.5 text-[#0052FF]" />
+                          <activeOs.icon className="w-3.5 h-3.5 text-primary" />
                           <span>{activeOs.label} Setup Steps:</span>
                         </div>
                         <ul className="space-y-1 text-muted-foreground pl-1">
                           {activeOs.steps.map((step, idx) => (
                             <li key={idx} className="flex items-start gap-1.5">
-                              <span className="font-bold text-[#0052FF] shrink-0 text-[10px] mt-0.5">
+                              <span className="font-bold text-primary shrink-0 text-[10px] mt-0.5">
                                 {idx + 1}.
                               </span>
                               <span className="leading-tight">{step}</span>
@@ -600,7 +602,7 @@ export function UserProfileModal() {
                   type="checkbox"
                   checked={emailNotifications}
                   onChange={(e) => handleToggleEmail(e.target.checked)}
-                  className="w-4 h-4 accent-[#0052FF] cursor-pointer"
+                  className="w-4 h-4 accent-primary cursor-pointer"
                 />
               </div>
 
@@ -639,7 +641,7 @@ export function UserProfileModal() {
               {/* Sound Effects */}
               <div className="p-3.5 rounded-2xl bg-muted/60 border border-border flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-blue-500/10 text-[#0052FF]">
+                  <div className="p-2 rounded-xl bg-blue-500/10 text-primary">
                     <Volume2 className="w-4 h-4" />
                   </div>
                   <div>
@@ -656,18 +658,21 @@ export function UserProfileModal() {
                   type="checkbox"
                   checked={soundEffects}
                   onChange={(e) => handleToggleSound(e.target.checked)}
-                  className="w-4 h-4 accent-[#0052FF] cursor-pointer"
+                  className="w-4 h-4 accent-primary cursor-pointer"
                 />
               </div>
             </div>
           </div>
         )}
 
+        {activeTab === "badges" && <BadgeCollection />}
+        {activeTab === "plan" && <BillingTab />}
+
         {/* TAB 3: SIDEBAR FAVORITES (Using Unified Blue Theme) */}
         {activeTab === "favorites" && (
           <div className="space-y-3">
-            <div className="p-3 rounded-2xl bg-[#0052FF]/10 border border-[#0052FF]/20 text-[#0052FF] text-xs flex items-center gap-2">
-              <Star className="w-4 h-4 text-[#0052FF] shrink-0" />
+            <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 text-primary text-xs flex items-center gap-2">
+              <Star className="w-4 h-4 text-primary shrink-0" />
               <span>
                 Pinned favorite modules appear at the top of your sidebar for
                 quick access.
@@ -683,13 +688,13 @@ export function UserProfileModal() {
                     onClick={() => handleToggleFavModule(m.key)}
                     className={`p-3 rounded-xl border flex items-center justify-between transition cursor-pointer ${
                       isChecked
-                        ? "bg-[#0052FF]/10 border-[#0052FF]/30 text-card-foreground font-semibold"
+                        ? "bg-primary/10 border-primary/30 text-card-foreground font-semibold"
                         : "bg-muted/60 border-border text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
                     <div className="flex items-center gap-2">
                       <Star
-                        className={`w-3.5 h-3.5 ${isChecked ? "text-[#0052FF] fill-[#0052FF]" : "text-muted-foreground"}`}
+                        className={`w-3.5 h-3.5 ${isChecked ? "text-primary fill-primary" : "text-muted-foreground"}`}
                       />
                       <span className="text-xs">{m.name}</span>
                     </div>
@@ -697,7 +702,7 @@ export function UserProfileModal() {
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => {}}
-                      className="w-4 h-4 accent-[#0052FF] cursor-pointer"
+                      className="w-4 h-4 accent-primary cursor-pointer"
                     />
                   </div>
                 );
@@ -726,10 +731,11 @@ export function UserProfileModal() {
               Close
             </button>
 
+            {activeTab !== "badges" && activeTab !== "plan" && (
             <Button
               type="submit"
               disabled={isSaving}
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-[#0052FF] hover:bg-[#0043D6] text-white shadow-md transition cursor-pointer flex items-center gap-1.5"
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-primary hover:bg-primary-hover text-white shadow-md transition cursor-pointer flex items-center gap-1.5"
             >
               {isSaving ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -740,6 +746,7 @@ export function UserProfileModal() {
                 </>
               )}
             </Button>
+            )}
           </div>
         </div>
       </form>

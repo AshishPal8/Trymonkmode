@@ -2,6 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import { useFocusStore, todayFocusMinutes } from "@/stores/focusStore";
+import { WeeklyFocusGoal } from "./components/WeeklyFocusGoal";
+import { TimerSettings } from "./components/TimerSettings";
+import { FocusReportCard } from "./components/FocusReportCard";
 import { ambientSound, AmbientSoundType } from "@/lib/audio";
 import { FocusAnalyticsCard } from "./components/FocusAnalyticsCard";
 import { FocusTaskPicker } from "./components/FocusTaskPicker";
@@ -33,7 +36,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CustomSelect } from "@/components/ui/select";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
+import { PageToolbar } from "@/components/layout/PageToolbar";
+import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { toast } from "@/components/ui/toast";
 
 const SPOTIFY_PRESETS = [
@@ -142,51 +148,24 @@ export function PomodoroView() {
 
   return (
     <ModuleContainer>
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-foreground tracking-tight">
-              Focus & Timer
-            </h1>
-            <span className="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-[#0052FF]/10 text-[#0052FF] border border-[#0052FF]/20 flex items-center gap-1">
-              <Zap className="w-3 h-3 text-[#0052FF]" />
-              Today: {todayMinutes}m
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Customizable deep work intervals, background execution, and 7-day
-            velocity analytics
-          </p>
-        </div>
-
-        {/* Right Header: Tab Switcher & Quick Stats Toggle */}
-        <div className="flex items-center gap-2">
-          {/* Tab Switcher */}
-          <div className="flex p-1 ios-card rounded-2xl">
-            <button
-              onClick={() => setActiveTab("pomodoro")}
-              className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                activeTab === "pomodoro"
-                  ? "bg-[#0052FF] text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Pomodoro
-            </button>
-            <button
-              onClick={() => setActiveTab("stopwatch")}
-              className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                activeTab === "stopwatch"
-                  ? "bg-[#0052FF] text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Stopwatch
-            </button>
-          </div>
-        </div>
-      </div>
+      <PageToolbar
+        title="Focus"
+        subtitle="Pick one thing and start the clock."
+        left={
+          <SegmentedTabs
+            value={activeTab}
+            onChange={setActiveTab}
+            options={[
+              { value: "pomodoro", label: "Pomodoro" },
+              { value: "stopwatch", label: "Stopwatch" },
+            ]}
+          />
+        }
+      >
+        <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+          <Zap className="w-3.5 h-3.5 text-primary" /> Today: {todayMinutes}m
+        </span>
+      </PageToolbar>
 
       {activeTab === "pomodoro" ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -211,7 +190,7 @@ export function PomodoroView() {
                       onClick={() => setMode("pomodoro")}
                       className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
                         mode === "pomodoro"
-                          ? "bg-[#0052FF] text-white font-semibold shadow-sm"
+                          ? "bg-primary text-white font-semibold shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
@@ -225,7 +204,7 @@ export function PomodoroView() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      Break (5m)
+                      Break ({durationMins.shortBreak}m)
                     </button>
                     <button
                       onClick={() => setMode("longBreak")}
@@ -235,7 +214,8 @@ export function PomodoroView() {
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      Long Break (15m)
+                      <span className="hidden sm:inline">Long Break ({durationMins.longBreak}m)</span>
+                      <span className="sm:hidden">Long ({durationMins.longBreak}m)</span>
                     </button>
                   </div>
 
@@ -247,17 +227,33 @@ export function PomodoroView() {
                     className="rounded-xl border-border hover:bg-muted font-semibold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
                     title="View 7-Day Focus Graph and Analytics"
                   >
-                    <BarChart3 className="w-3.5 h-3.5 text-[#0052FF]" />
+                    <BarChart3 className="w-3.5 h-3.5 text-primary" />
                     <span className="hidden sm:inline">7-Day Stats</span>
                   </Button>
                 </div>
 
+                {/* Phones: length + task on one row */}
+                {mode === "pomodoro" && (
+                  <div className="sm:hidden w-full flex items-center gap-2">
+                    <div className="w-24 shrink-0">
+                      <CustomSelect
+                        value={String(durationMins.pomodoro)}
+                        onChange={(v) => setSprintDuration(Number(v))}
+                        options={[...new Set([...FOCUS_PRESETS, durationMins.pomodoro])].sort((a, b) => a - b).map((m) => ({ value: String(m), label: `${m} min` }))}
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <FocusTaskPicker />
+                    </div>
+                  </div>
+                )}
+
                 {/* Focus Sprint Duration Pills */}
                 {mode === "pomodoro" && (
-                  <div className="w-full max-w-md space-y-2">
+                  <div className="hidden sm:block w-full max-w-md space-y-2">
                     <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
                       <span className="flex items-center gap-1 font-semibold">
-                        <Timer className="w-3.5 h-3.5 text-[#0052FF]" />
+                        <Timer className="w-3.5 h-3.5 text-primary" />
                         <span>Sprint Duration</span>
                       </span>
                       <button
@@ -265,7 +261,7 @@ export function PomodoroView() {
                         onClick={() =>
                           setIsCustomDurationOpen(!isCustomDurationOpen)
                         }
-                        className="text-[11px] text-[#0052FF] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] text-primary hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                       >
                         <Sliders className="w-3 h-3" />
                         <span>{isCustomDurationOpen ? "Close" : "Custom"}</span>
@@ -288,7 +284,7 @@ export function PomodoroView() {
                         />
                         <Button
                           type="submit"
-                          className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold px-4 py-2 rounded-xl shrink-0"
+                          className="bg-primary hover:bg-primary-hover text-white text-xs font-semibold px-4 py-2 rounded-xl shrink-0"
                         >
                           Set
                         </Button>
@@ -302,7 +298,7 @@ export function PomodoroView() {
                             onClick={() => setSprintDuration(mins)}
                             className={`px-2.5 py-1 rounded-xl text-xs font-medium transition cursor-pointer ${
                               durationMins.pomodoro === mins
-                                ? "bg-[#0052FF] text-white font-semibold shadow-xs"
+                                ? "bg-primary text-white font-semibold shadow-xs"
                                 : "bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted"
                             }`}
                           >
@@ -314,7 +310,11 @@ export function PomodoroView() {
                   </div>
                 )}
 
-                {mode === "pomodoro" && <FocusTaskPicker />}
+                {mode === "pomodoro" && (
+                  <div className="hidden sm:block w-full max-w-md">
+                    <FocusTaskPicker />
+                  </div>
+                )}
 
                 {/* Circular Ring */}
                 <div className="relative w-56 h-56 sm:w-60 sm:h-60 flex items-center justify-center my-2">
@@ -334,7 +334,7 @@ export function PomodoroView() {
                       cx="120"
                       cy="120"
                       r="95"
-                      className="stroke-current text-[#0052FF] transition-all duration-300"
+                      className="stroke-current text-primary transition-all duration-300"
                       strokeWidth="8"
                       strokeDasharray={2 * Math.PI * 95}
                       strokeDashoffset={
@@ -352,7 +352,7 @@ export function PomodoroView() {
                     <span className="text-[11px] font-bold text-muted-foreground mt-1 uppercase tracking-wider flex items-center gap-1">
                       {isRunning ? (
                         <>
-                          <span className="w-2 h-2 rounded-full bg-[#0052FF] animate-ping" />
+                          <span className="w-2 h-2 rounded-full bg-primary animate-ping" />
                           <span>Deep Work Active</span>
                         </>
                       ) : (
@@ -377,7 +377,7 @@ export function PomodoroView() {
                     className={`px-8 py-3.5 rounded-full text-white text-sm font-bold shadow-md transition transform active:scale-95 cursor-pointer flex items-center gap-2 ${
                       isRunning
                         ? "bg-[#FF5C39] hover:bg-[#E04B2A]"
-                        : "bg-[#0052FF] hover:bg-[#0043D6]"
+                        : "bg-primary hover:bg-primary-hover"
                     }`}
                   >
                     {isRunning ? (
@@ -413,7 +413,7 @@ export function PomodoroView() {
                       type="checkbox"
                       checked={autoStartBreaks}
                       onChange={(e) => setAutoStart({ breaks: e.target.checked })}
-                      className="accent-[#0052FF]"
+                      className="accent-primary"
                     />
                     Auto-start breaks
                   </label>
@@ -422,11 +422,11 @@ export function PomodoroView() {
                       type="checkbox"
                       checked={autoStartFocus}
                       onChange={(e) => setAutoStart({ focus: e.target.checked })}
-                      className="accent-[#0052FF]"
+                      className="accent-primary"
                     />
                     Auto-start next focus
                   </label>
-                  <span>Long break after every 4 sessions</span>
+                  <TimerSettings />
                 </div>
               </div>
             )}
@@ -438,11 +438,11 @@ export function PomodoroView() {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-card-foreground flex items-center gap-2">
-                  <Volume2 className="w-4 h-4 text-[#0052FF]" />
+                  <Volume2 className="w-4 h-4 text-primary" />
                   <span>Ambient Audio</span>
                 </h3>
                 {activeAmbient !== "none" && (
-                  <span className="text-[10px] font-bold text-[#0052FF] bg-[#0052FF]/10 px-2 py-0.5 rounded-full animate-pulse">
+                  <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full animate-pulse">
                     Playing Sound
                   </span>
                 )}
@@ -464,7 +464,7 @@ export function PomodoroView() {
                       onClick={() => toggleAmbient(snd.id as AmbientSoundType)}
                       className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                         isPlaying
-                          ? "bg-[#0052FF] text-white border-[#0052FF] shadow-sm"
+                          ? "bg-primary text-white border-primary shadow-sm"
                           : "bg-muted/60 border-border text-muted-foreground hover:text-foreground hover:bg-muted"
                       }`}
                     >
@@ -592,6 +592,8 @@ export function PomodoroView() {
       ) : (
         <StopwatchPanel />
       )}
+      <WeeklyFocusGoal />
+      <FocusReportCard />
       <FocusHistory />
 
       {isFullscreen && (

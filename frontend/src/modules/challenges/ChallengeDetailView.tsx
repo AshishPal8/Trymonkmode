@@ -30,7 +30,7 @@ function ResultsCard({ challenge }: { challenge: ChallengeDetail }) {
 }
 
 export function ChallengeDetailView({ challenge: c }: { challenge: ChallengeDetail }) {
-  const { open, join, leave, checkIn, remove } = useChallengeStore();
+  const { open, join, leave, checkIn, remove, removeCustom } = useChallengeStore();
   const isAdmin = isAdminRole(useUserStore((s) => s.user.role));
   const { confirm, confirmDialog } = useConfirm();
   const todayDone = !!c.me && c.me.standing.todayValue >= c.dailyTarget;
@@ -52,7 +52,7 @@ export function ChallengeDetailView({ challenge: c }: { challenge: ChallengeDeta
       confirmLabel: "Delete",
       destructive: true,
     });
-    if (ok) remove(c.id);
+    if (ok) (c.isPrivate ? removeCustom(c.id) : remove(c.id));
   };
 
   return (
@@ -62,12 +62,12 @@ export function ChallengeDetailView({ challenge: c }: { challenge: ChallengeDeta
           <ArrowLeft /> All challenges
         </Button>
         <div className="flex gap-2">
-          {c.isMember && (
+          {c.isMember && !c.isOwner && (
             <Button variant="outline" onClick={handleLeave}>
               <LogOut /> Leave
             </Button>
           )}
-          {isAdmin && (
+          {(c.isPrivate ? c.isOwner : isAdmin) && (
             <Button variant="destructive" onClick={handleDelete} aria-label="Delete challenge">
               <Trash2 /> Delete
             </Button>
@@ -77,6 +77,9 @@ export function ChallengeDetailView({ challenge: c }: { challenge: ChallengeDeta
 
       <div className="ios-card rounded-3xl p-5 sm:p-6 border border-border space-y-4">
         <div className="space-y-1">
+          {c.isPrivate && (
+            <span className="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-primary/10 text-primary">🔒 Private · friends only</span>
+          )}
           <p className="text-[11px] text-muted-foreground">
             <span className={c.phase === "active" ? "text-primary font-semibold" : ""}>{phaseText(c)}</span>
             {" · "}

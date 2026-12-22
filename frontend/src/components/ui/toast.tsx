@@ -119,10 +119,10 @@ export function ToastContainer() {
             iconColor: "text-[#93C5FD]",
             bgGradient:
               "bg-gradient-to-r from-[#030d1c]/95 via-[#061833]/92 to-[#030d1c]/95",
-            borderColor: "border-[#0052FF]/40",
+            borderColor: "border-primary/40",
             glow: "shadow-[inset_0_1px_1px_rgba(255,255,255,0.35),0_12px_32px_rgba(0,0,0,0.65),0_0_24px_rgba(0,82,255,0.22)]",
             iconBadge:
-              "bg-[#0052FF]/25 border border-blue-400/40 shadow-xs shadow-blue-500/30",
+              "bg-primary/25 border border-blue-400/40 shadow-xs shadow-blue-500/30",
             topSheen: "before:via-blue-300/60",
             textColor: "text-blue-50/95",
           },

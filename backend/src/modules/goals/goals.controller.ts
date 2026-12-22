@@ -1,3 +1,4 @@
+import { assertCanAdd } from '../billing/entitlements.js';
 import {
   getGoalsService,
   getGoalDetailService,
@@ -24,12 +25,13 @@ export const getGoalDetailHandler = wrap(async (req, res) => {
 });
 
 export const createGoalHandler = wrap(async (req, res) => {
+  await assertCanAdd(req.user!, 'activeGoals');
   const data = await createGoalService(req.user!.userId, req.body);
   sendResponse({ res, statusCode: HttpStatus.CREATED, message: 'Goal created successfully.', data });
 });
 
 export const updateGoalHandler = wrap(async (req, res) => {
-  const data = await updateGoalService(req.user!.userId, idParam(req), req.body);
+  const data = await updateGoalService(req.user!.userId, idParam(req), req.body, req.user!);
   sendResponse({ res, message: 'Goal updated successfully.', data });
 });
 
