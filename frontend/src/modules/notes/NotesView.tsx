@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Check, FileText, Pin, Plus, Search, Trash2, X } from "lucide-react";
+import { Check, FileText, Pin, Plus, Search, Trash2 } from "lucide-react";
+import { NoteAssistBox } from "./NoteAssistBox";
 import { useApp } from "@/lib/store";
 import type { NoteItem } from "@/lib/types";
 import { soundFX } from "@/lib/utils";
@@ -9,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
+import { PageHeading, ToolbarButton } from "@/components/layout/PageToolbar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export const NOTE_COLORS = [
@@ -87,72 +89,65 @@ export function NotesView() {
 
   return (
     <ModuleContainer>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">Notes & Ideas</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Quick thoughts, snippets and ideas. Pin the ones you keep coming back to.
-          </p>
-        </div>
-        <Button onClick={() => setEditing("new")} className={`${CONTROL} px-4 text-xs font-semibold gap-1.5`}>
-          <Plus className="w-3.5 h-3.5" />
-          New note
-        </Button>
-      </div>
-
-      {/* Quick capture */}
-      <form onSubmit={handleQuickAdd} className="flex items-center gap-2">
-        <Input
-          placeholder="Jot something down and press Enter…"
-          value={quickText}
-          maxLength={2000}
-          onChange={(e) => setQuickText(e.target.value)}
-          className={`${CONTROL} py-0 text-sm`}
-        />
-        <Button type="submit" disabled={!quickText.trim()} className={`${CONTROL} px-4 text-xs shrink-0`}>
-          Add
-        </Button>
-      </form>
-
-      {/* Search + color filter */}
-      {notes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeading title="Notes" subtitle="Quick thoughts and ideas." />
+      {/* One row on wide screens; quick capture gets its own line below that */}
+      <div className="flex flex-wrap items-center gap-2">
+        {/* Quick capture */}
+        <form onSubmit={handleQuickAdd} className="flex-1 min-w-full lg:min-w-0 flex items-center gap-2">
           <Input
-            leftIcon={<Search className="w-3.5 h-3.5" />}
-            placeholder="Search notes"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onClear={() => setQuery("")}
-            containerClassName="w-full sm:w-64"
-            className={`${CONTROL} py-0`}
+            placeholder="Jot something down and press Enter…"
+            value={quickText}
+            maxLength={2000}
+            onChange={(e) => setQuickText(e.target.value)}
+            className={`${CONTROL} py-0 text-sm`}
           />
-          {usedColors.length > 1 && (
-            <div className="flex items-center gap-1.5 h-9 px-2 rounded-xl bg-muted/50 border border-border">
-              <button
-                type="button"
-                onClick={() => setColorFilter(null)}
-                className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                  colorFilter === null ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                All
-              </button>
-              {usedColors.map((c) => (
+          <Button type="submit" disabled={!quickText.trim()} className={`${CONTROL} px-4 text-xs shrink-0`}>
+            Add
+          </Button>
+        </form>
+        {/* Search + color filter */}
+        {notes.length > 0 && (
+          <div className="flex items-center gap-2 min-w-0 flex-1 lg:flex-none">
+            <Input
+              leftIcon={<Search className="w-3.5 h-3.5" />}
+              placeholder="Search notes"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onClear={() => setQuery("")}
+              containerClassName="flex-1 min-w-0 sm:flex-none sm:w-48"
+              className={`${CONTROL} py-0`}
+            />
+            {usedColors.length > 1 && (
+              <div className="flex items-center gap-1.5 h-9 px-2 rounded-xl bg-muted/50 border border-border">
                 <button
-                  key={c.hex}
                   type="button"
-                  onClick={() => setColorFilter(colorFilter === c.hex ? null : c.hex)}
-                  aria-label={`Show ${c.name} notes`}
-                  style={{ backgroundColor: c.hex }}
-                  className={`w-4 h-4 rounded-full cursor-pointer transition ${
-                    colorFilter === c.hex ? "ring-2 ring-offset-2 ring-offset-background ring-foreground/70" : "opacity-70 hover:opacity-100"
+                  onClick={() => setColorFilter(null)}
+                  className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                    colorFilter === null ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"
                   }`}
-                />
-              ))}
-            </div>
-          )}
+                >
+                  All
+                </button>
+                {usedColors.map((c) => (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    onClick={() => setColorFilter(colorFilter === c.hex ? null : c.hex)}
+                    aria-label={`Show ${c.name} notes`}
+                    style={{ backgroundColor: c.hex }}
+                    className={`w-4 h-4 rounded-full cursor-pointer transition ${
+                      colorFilter === c.hex ? "ring-2 ring-offset-2 ring-offset-background ring-foreground/70" : "opacity-70 hover:opacity-100"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <div className="hidden sm:block ml-auto">
+          <ToolbarButton icon={<Plus className="w-3.5 h-3.5" />} label="New note" onClick={() => setEditing("new")} />
         </div>
-      )}
+      </div>
 
       {notes.length === 0 ? (
         <div className="p-12 text-center rounded-3xl ios-card border border-border space-y-2">
@@ -278,16 +273,6 @@ function NoteCard({
         </p>
       )}
 
-      {note.tags?.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {note.tags.map((t) => (
-            <span key={t} className="px-1.5 py-0.5 rounded-md bg-background/60 text-[10px] font-medium text-muted-foreground">
-              #{t}
-            </span>
-          ))}
-        </div>
-      )}
-
       <div className="flex items-center justify-between text-[10px] text-muted-foreground pt-0.5">
         <span>{prettyDate(note.updatedAt || note.createdAt)}</span>
         <button
@@ -319,14 +304,6 @@ function NoteEditor({
   const [content, setContent] = useState(note?.content || "");
   const [color, setColor] = useState(note?.color || NOTE_COLORS[0].hex);
   const [isPinned, setIsPinned] = useState(!!note?.isPinned);
-  const [tags, setTags] = useState<string[]>(note?.tags || []);
-  const [tagInput, setTagInput] = useState("");
-
-  const addTag = () => {
-    const t = tagInput.trim().replace(/^#/, "").toLowerCase();
-    if (t && !tags.includes(t)) setTags([...tags, t]);
-    setTagInput("");
-  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -337,7 +314,8 @@ function NoteEditor({
       content: content.trim() || title.trim(),
       color,
       isPinned,
-      tags,
+      // No tag field any more; keep whatever an older note already had.
+      tags: note?.tags || [],
     });
   };
 
@@ -379,34 +357,12 @@ function NoteEditor({
           className="w-full px-3.5 py-3 rounded-xl bg-muted/50 border border-border text-sm text-foreground leading-relaxed placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent resize-y min-h-32"
         />
 
-        <div className="flex flex-wrap items-center gap-1.5 min-h-9 px-2 py-1 rounded-xl bg-muted/50 border border-border">
-          {tags.map((t) => (
-            <span key={t} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-background text-xs text-foreground">
-              #{t}
-              <button
-                type="button"
-                onClick={() => setTags(tags.filter((x) => x !== t))}
-                aria-label={`Remove tag ${t}`}
-                className="text-muted-foreground hover:text-rose-500 cursor-pointer"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          ))}
-          <input
-            value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === ",") {
-                e.preventDefault();
-                addTag();
-              }
-            }}
-            onBlur={addTag}
-            placeholder={tags.length ? "Add tag" : "Tags (press Enter)"}
-            className="flex-1 min-w-28 bg-transparent text-xs py-1 focus:outline-none placeholder:text-muted-foreground/60"
+        {note && (
+          <NoteAssistBox
+            noteId={note.id}
+            onPrepend={(text) => setContent((c) => text + c)}
           />
-        </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-1.5">

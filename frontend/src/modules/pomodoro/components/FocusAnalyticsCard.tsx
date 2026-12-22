@@ -60,7 +60,7 @@ export function FocusAnalyticsCard({
       {/* Top Header */}
       <div className="flex items-center justify-between gap-3 pb-2 border-b border-border/60">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-[#0052FF]/10 text-[#0052FF] dark:bg-[#0052FF]/20">
+          <div className="p-2 rounded-xl bg-primary/10 text-primary dark:bg-primary/20">
             <BarChart3 className="w-5 h-5" />
           </div>
           <div>
@@ -86,7 +86,7 @@ export function FocusAnalyticsCard({
           size="sm"
           className="rounded-xl border-border hover:bg-muted font-semibold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
         >
-          <RotateCcw className="w-3.5 h-3.5 text-[#0052FF]" />
+          <RotateCcw className="w-3.5 h-3.5 text-primary" />
           <span>Timer View</span>
         </Button>
       </div>
@@ -94,13 +94,13 @@ export function FocusAnalyticsCard({
       {/* 4 Stat Metric Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {/* Today Focus */}
-        <div className="p-3.5 rounded-2xl bg-gradient-to-br from-[#0052FF]/10 via-background to-background border border-[#0052FF]/30 space-y-1 relative overflow-hidden">
+        <div className="p-3.5 rounded-2xl bg-gradient-to-br from-primary/10 via-background to-background border border-primary/30 space-y-1 relative overflow-hidden">
           <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
             <span className="flex items-center gap-1">
-              <Zap className="w-3.5 h-3.5 text-[#0052FF]" />
+              <Zap className="w-3.5 h-3.5 text-primary" />
               <span>Today</span>
             </span>
-            <span className="text-[11px] font-bold text-[#0052FF]">
+            <span className="text-[11px] font-bold text-primary">
               {todayProgressPercent}%
             </span>
           </div>
@@ -109,7 +109,7 @@ export function FocusAnalyticsCard({
           </div>
           <div className="w-full bg-muted/60 rounded-full h-1.5 overflow-hidden">
             <div
-              className="bg-[#0052FF] h-full rounded-full transition-all duration-500"
+              className="bg-primary h-full rounded-full transition-all duration-500"
               style={{ width: `${todayProgressPercent}%` }}
             />
           </div>
@@ -169,7 +169,7 @@ export function FocusAnalyticsCard({
       <div className="p-4 sm:p-5 rounded-2xl bg-muted/20 border border-border/60 space-y-3">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-foreground flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5 text-[#0052FF]" />
+            <Calendar className="w-3.5 h-3.5 text-primary" />
             Daily Focus Breakdown (Past 7 Days)
           </span>
           <span className="text-muted-foreground text-[11px]">
@@ -194,7 +194,7 @@ export function FocusAnalyticsCard({
                 <div
                   className={`text-[10px] font-bold mb-1.5 transition ${
                     day.isToday
-                      ? "text-[#0052FF] scale-105"
+                      ? "text-primary scale-105"
                       : day.minutes > 0
                         ? "text-muted-foreground group-hover:text-foreground"
                         : "text-muted-foreground/40"
@@ -204,7 +204,7 @@ export function FocusAnalyticsCard({
                 </div>
 
                 {/* Bar Pillar */}
-                <div className="w-full max-w-[36px] bg-muted/50 rounded-xl p-0.5 flex flex-col justify-end h-28 relative overflow-hidden group-hover:ring-2 group-hover:ring-[#0052FF]/30 transition">
+                <div className="w-full max-w-[36px] bg-muted/50 rounded-xl p-0.5 flex flex-col justify-end h-28 relative overflow-hidden group-hover:ring-2 group-hover:ring-primary/30 transition">
                   {/* Goal threshold line */}
                   <div
                     className="absolute w-full border-t border-dashed border-amber-500/40 z-10 pointer-events-none"
@@ -218,7 +218,7 @@ export function FocusAnalyticsCard({
                   <div
                     className={`w-full rounded-lg transition-all duration-700 ${
                       day.isToday
-                        ? "bg-gradient-to-t from-[#0052FF] to-[#38BDF8] shadow-md shadow-[#0052FF]/30"
+                        ? "bg-gradient-to-t from-primary to-[#38BDF8] shadow-md shadow-primary/30"
                         : meetsGoal
                           ? "bg-gradient-to-t from-emerald-600 to-emerald-400"
                           : day.minutes > 0
@@ -235,7 +235,7 @@ export function FocusAnalyticsCard({
                 <div className="mt-2 text-center">
                   <span
                     className={`text-xs block font-bold ${
-                      day.isToday ? "text-[#0052FF]" : "text-muted-foreground"
+                      day.isToday ? "text-primary" : "text-muted-foreground"
                     }`}
                   >
                     {day.isToday ? "Today" : day.shortDay}
@@ -266,7 +266,7 @@ export function FocusAnalyticsCard({
 
         <Button
           onClick={onStartSprint}
-          className="w-full sm:w-auto bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-sm active:scale-95 transition cursor-pointer"
+          className="w-full sm:w-auto bg-primary hover:bg-primary-hover text-white text-xs font-bold px-5 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-sm active:scale-95 transition cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 fill-current" />
           <span>Start 25m Focus Sprint</span>

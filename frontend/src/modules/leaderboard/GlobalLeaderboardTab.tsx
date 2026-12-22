@@ -4,36 +4,24 @@ import React, { useState } from "react";
 import { ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import type { LeaderboardSort } from "@/lib/types";
 import { Button } from "@/components/ui/button";
-import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import { useLeaderboard } from "./useLeaderboard";
 import { LeaderboardRow } from "./components/LeaderboardRow";
 
-const SORTS: { value: LeaderboardSort; label: string }[] = [
+export const LEADERBOARD_SORTS: { value: LeaderboardSort; label: string }[] = [
   { value: "xp", label: "XP" },
   { value: "streak", label: "Streak" },
   { value: "focus", label: "Focus (7 days)" },
 ];
 
 /** Every user who shares their stats, ranked, 20 per page. */
-export function GlobalLeaderboardTab() {
-  const [sort, setSort] = useState<LeaderboardSort>("xp");
+export function GlobalLeaderboardTab({ sort }: { sort: LeaderboardSort }) {
   const [page, setPage] = useState(1);
   const { data, isLoading, failed } = useLeaderboard(sort, page);
   const myId = data?.me?.user.id;
   const meOnThisPage = !!data?.items.some((entry) => entry.user.id === myId);
 
-  const changeSort = (next: LeaderboardSort) => {
-    setSort(next);
-    setPage(1);
-  };
-
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedTabs value={sort} onChange={changeSort} options={SORTS} />
-        {data && <span className="text-[11px] text-muted-foreground">{data.total} {data.total === 1 ? "monk" : "monks"} ranked</span>}
-      </div>
-
       {/* Your row, pinned, unless it's already in the list below */}
       {data?.me && !meOnThisPage ? (
         <div className="ios-card rounded-2xl border border-border p-1">
@@ -60,6 +48,10 @@ export function GlobalLeaderboardTab() {
           ))}
         </div>
       </div>
+
+      {data && data.total > 0 && (
+        <p className="text-center text-[11px] text-muted-foreground">{data.total} {data.total === 1 ? "monk" : "monks"} ranked</p>
+      )}
 
       {data && data.totalPages > 1 && (
         <div className="flex items-center justify-center gap-3">

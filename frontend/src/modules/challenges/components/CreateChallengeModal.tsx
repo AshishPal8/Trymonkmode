@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useSocialStore } from "@/stores/socialStore";
 import { Swords } from "lucide-react";
 import type { ChallengeMetric, NewChallengeInput } from "@/lib/types";
 import { useChallengeStore } from "@/stores/challengeStore";
@@ -19,11 +20,22 @@ const blankForm = (): NewChallengeInput => ({
   startDate: getTodayDateString(),
 });
 
-/** Admins only: a new challenge every user can join. */
-export function CreateChallengeModal({ onClose }: { onClose: () => void }) {
+/**
+ * Admins: a public challenge anyone can join.
+ * Pro users (`custom`): a private one with friends they pick.
+ */
+export function CreateChallengeModal({ onClose, custom = false }: { onClose: () => void; custom?: boolean }) {
   const create = useChallengeStore((s) => s.create);
+  const createCustom = useChallengeStore((s) => s.createCustom);
+  const friends = useSocialStore((s) => s.friendsData.friends);
+  const loadSocial = useSocialStore((s) => s.load);
   const [form, setForm] = useState<NewChallengeInput>(blankForm);
+  const [memberIds, setMemberIds] = useState<number[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (custom) loadSocial();
+  }, [custom, loadSocial]);
 
   const update = (patch: Partial<NewChallengeInput>) => setForm((f) => ({ ...f, ...patch }));
   const metric = METRIC_OPTIONS.find((m) => m.value === form.metric)!;
@@ -38,7 +50,7 @@ export function CreateChallengeModal({ onClose }: { onClose: () => void }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
-    const ok = await create(form);
+    const ok = custom ? await createCustom({ ...form, memberIds }) : await create(form);
     setIsSaving(false);
     if (ok) onClose();
   };
@@ -47,7 +59,7 @@ export function CreateChallengeModal({ onClose }: { onClose: () => void }) {
     <Modal
       isOpen
       onClose={onClose}
-      title="New challenge"
+      title={custom ? "Challenge your friends" : "New challenge"}
       description={ruleText(form)}
       icon={<Swords className="w-4 h-4" />}
       maxWidth="lg"
@@ -112,6 +124,33 @@ export function CreateChallengeModal({ onClose }: { onClose: () => void }) {
             <CustomDatePicker value={form.startDate} onChange={(startDate) => update({ startDate })} />
           </div>
         </div>
+
+        {custom && (
+          <div>
+            <label className={label}>Invite friends ({memberIds.length}/19)</label>
+            {friends.length === 0 ? (
+              <p className="text-xs text-muted-foreground">Add friends on the Leaderboard page first, or start it on your own.</p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                {friends.map((f) => {
+                  const on = memberIds.includes(f.id);
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setMemberIds(on ? memberIds.filter((x) => x !== f.id) : memberIds.length < 19 ? [...memberIds, f.id] : memberIds)}
+                      className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${on ? "bg-primary text-primary-foreground border-transparent" : "border-border text-muted-foreground hover:text-foreground"}`}
+                    >
+                      {on ? "✓ " : ""}
+                      {f.name || f.username}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         <div>
           <label className={label}>Description (optional)</label>

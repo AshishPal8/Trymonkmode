@@ -12,6 +12,7 @@ import { AdminBlogsTab } from "./components/AdminBlogsTab";
 import { AdminSystemSettingsTab } from "./components/AdminSystemSettingsTab";
 import { AdminNotificationsTab } from "./components/AdminNotificationsTab";
 import { AdminAchievementsTab } from "./components/AdminAchievementsTab";
+import { AdminAiTab } from "./components/AdminAiTab";
 import { SegmentedTabs } from "@/components/ui/segmented-tabs";
 import {
   Users,
@@ -28,7 +29,7 @@ import {
 
 export function AdminView() {
   const [activeTab, setActiveTab] = useState<
-    "users" | "pages" | "blogs" | "badges" | "notifications" | "system"
+    "users" | "pages" | "blogs" | "badges" | "notifications" | "ai" | "system"
   >("users");
 
   // Users State
@@ -191,6 +192,7 @@ export function AdminView() {
             { value: "blogs", label: "Blog Articles CMS", icon: <BookOpen className="w-3.5 h-3.5" /> },
             { value: "badges", label: "Badges", icon: <Award className="w-3.5 h-3.5" /> },
             { value: "notifications", label: "Notifications", icon: <BellRing className="w-3.5 h-3.5" /> },
+            { value: "ai", label: "AI", icon: <Sparkles className="w-3.5 h-3.5" /> },
             { value: "system", label: "System & Crons", icon: <Cpu className="w-3.5 h-3.5" /> },
           ]}
         />
@@ -218,6 +220,8 @@ export function AdminView() {
       {activeTab === "badges" && <AdminAchievementsTab />}
 
       {activeTab === "notifications" && <AdminNotificationsTab />}
+
+      {activeTab === "ai" && <AdminAiTab />}
 
       {activeTab === "system" && <AdminSystemSettingsTab />}
     </ModuleContainer>

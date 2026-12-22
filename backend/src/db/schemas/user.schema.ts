@@ -8,6 +8,7 @@ import {
   timestamp,
   index,
   jsonb,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
@@ -27,6 +28,8 @@ export const users = pgTable('users', {
   xp: integer('xp').notNull().default(0),
   level: integer('level').notNull().default(1),
   streak: integer('streak').notNull().default(1),
+  // Avatar frame (Pro cosmetic), shown to friends and on leaderboards. 'none' = plain.
+  avatarFrame: varchar('avatar_frame', { length: 20 }).notNull().default('none'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, (table) => [
@@ -38,6 +41,12 @@ export const userSettings = pgTable('user_settings', {
   id: serial('id').primaryKey(),
   userId: integer('user_id').notNull().unique().references(() => users.id, { onDelete: 'cascade' }),
   theme: varchar('theme', { length: 20 }).notNull().default('dark'), // 'dark' | 'light' | 'system'
+  // App accent colour. 'cobalt' (blue) is free; the others are Monk Pro.
+  accent: varchar('accent', { length: 20 }).notNull().default('cobalt'),
+  // Weekly focus target in minutes (Pro). Null = no goal.
+  weeklyFocusGoalMinutes: integer('weekly_focus_goal_minutes'),
+  // Secret token for the private calendar feed (.ics) link (Pro). Null = feed off.
+  calendarFeedToken: varchar('calendar_feed_token', { length: 64 }),
   timezone: varchar('timezone', { length: 100 }).notNull().default('UTC'),
   notificationsEnabled: boolean('notifications_enabled').notNull().default(true),
   emailNotifications: boolean('email_notifications').notNull().default(true),
@@ -52,13 +61,23 @@ export const userSettings = pgTable('user_settings', {
   restDays: jsonb('rest_days').notNull().default([]),
   // Streak, focus time and level shown to friends and on leaderboards: 'public' | 'private'
   statsVisibility: varchar('stats_visibility', { length: 20 }).notNull().default('public'),
+  // Personal data is sent to AI only after the user switches these on.
+  aiJournalConsent: boolean('ai_journal_consent').notNull().default(false),
+  aiFinanceConsent: boolean('ai_finance_consent').notNull().default(false),
   focusDuration: integer('focus_duration').notNull().default(25),
   shortBreakDuration: integer('short_break_duration').notNull().default(5),
   longBreakDuration: integer('long_break_duration').notNull().default(15),
+  // A long break after this many focus sessions (Pro can change it).
+  longBreakEvery: integer('long_break_every').notNull().default(4),
+  // Daily body goals shown on the dashboard trackers.
+  waterGoalGlasses: integer('water_goal_glasses').notNull().default(8),
+  stepsGoal: integer('steps_goal').notNull().default(10000),
+  sleepGoalMinutes: integer('sleep_goal_minutes').notNull().default(480),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, (table) => [
-  index('user_settings_user_id_idx').on(table.userId)
+  index('user_settings_user_id_idx').on(table.userId),
+  uniqueIndex('user_settings_feed_token_idx').on(table.calendarFeedToken)
 ]);
 
 export const userPlans = pgTable('user_plans', {

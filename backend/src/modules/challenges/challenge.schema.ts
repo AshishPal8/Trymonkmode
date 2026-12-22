@@ -13,4 +13,10 @@ export const createChallengeSchema = z.object({
   startDate: dateStr,
 });
 
+/** A Pro user's own challenge with invited friends. */
+export const createCustomChallengeSchema = createChallengeSchema.extend({
+  memberIds: z.array(z.number().int().positive()).max(19).default([]),
+});
+export type CreateCustomChallengeInput = z.infer<typeof createCustomChallengeSchema>;
+
 export type CreateChallengeInput = z.infer<typeof createChallengeSchema>;

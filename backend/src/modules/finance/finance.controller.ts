@@ -1,3 +1,4 @@
+import { postDueRecurringService } from "../money/money.service.js";
 import { Request, Response, NextFunction } from 'express';
 import {
   getFinanceOverviewService,
@@ -17,6 +18,8 @@ export async function getFinanceOverviewHandler(req: Request, res: Response, nex
       year: req.query.year as string,
     };
 
+    // Add any repeating money that's due this month first (Pro).
+    await postDueRecurringService(req.user!.userId, req.user!.planTier, req.headers["x-timezone"] as string | undefined).catch(() => 0);
     const result = await getFinanceOverviewService(req.user!.userId, filters);
     return sendResponse({
       res,

@@ -29,6 +29,8 @@ export interface FocusStoreState {
   activeTab: 'pomodoro' | 'stopwatch';
   mode: 'pomodoro' | 'shortBreak' | 'longBreak';
   durationMins: { pomodoro: number; shortBreak: number; longBreak: number };
+  /** A long break after this many focus sessions (Pro can change it). */
+  longBreakEvery: number;
   currentTag: string;
   /** Task this session is for (time is counted toward it and its goal). */
   currentTaskId: string | null;
@@ -63,6 +65,8 @@ export interface FocusStoreState {
   setActiveTab: (tab: 'pomodoro' | 'stopwatch') => void;
   setMode: (mode: 'pomodoro' | 'shortBreak' | 'longBreak') => void;
   setSprintDuration: (mins: number) => void;
+  /** Break lengths and long-break rhythm (from settings or the server). */
+  setBreakSettings: (opts: { shortBreak?: number; longBreak?: number; longBreakEvery?: number }) => void;
   setCurrentTag: (tag: string) => void;
   setCurrentTask: (task: { id: string; title: string } | null) => void;
   addDistractionNote: (note: string) => void;
@@ -207,6 +211,7 @@ export const useFocusStore = create<FocusStoreState>()(
       activeTab: 'pomodoro',
       mode: 'pomodoro',
       durationMins: { pomodoro: 25, shortBreak: 5, longBreak: 15 },
+      longBreakEvery: 4,
       currentTag: 'Deep Work',
       currentTaskId: null,
       currentTaskTitle: null,
@@ -246,6 +251,22 @@ export const useFocusStore = create<FocusStoreState>()(
         });
       },
 
+      setBreakSettings: ({ shortBreak, longBreak, longBreakEvery }) => {
+        set((state) => {
+          const durationMins = {
+            ...state.durationMins,
+            ...(shortBreak ? { shortBreak } : {}),
+            ...(longBreak ? { longBreak } : {}),
+          };
+          // A break that's paused and not started picks up its new length.
+          const resetPaused = !state.isRunning && state.mode !== 'pomodoro' && !state.sessionStartTime;
+          return {
+            durationMins,
+            ...(longBreakEvery ? { longBreakEvery } : {}),
+            ...(resetPaused ? { pausedTimeLeft: durationMins[state.mode] * 60 } : {}),
+          };
+        });
+      },
       setSprintDuration: (mins) => {
         const { mode, isRunning } = get();
         // Changing the length while paused resets the timer, so keep what was done.
@@ -350,11 +371,11 @@ export const useFocusStore = create<FocusStoreState>()(
           }
         }
 
-        // 4. Next mode: a long break after every 4th focus session
+        // 4. Next mode: a long break after every Nth focus session
         const finishedFocus = mode === 'pomodoro';
         const since = finishedFocus ? get().sessionsSinceLongBreak + 1 : get().sessionsSinceLongBreak;
         const nextMode =
-          !finishedFocus ? 'pomodoro' : since >= 4 ? 'longBreak' : 'shortBreak';
+          !finishedFocus ? 'pomodoro' : since >= (get().longBreakEvery || 4) ? 'longBreak' : 'shortBreak';
         set({
           mode: nextMode,
           isRunning: false,

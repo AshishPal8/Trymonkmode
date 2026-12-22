@@ -21,22 +21,22 @@ import {
   PanelLeftOpen,
   Flame,
   Star,
-  MoreVertical,
-  Settings,
   ShieldAlert,
   Shield,
   ShieldCheck,
   Trophy,
   Swords,
   UsersRound,
+  Search,
+  Plus,
+  Crown,
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { UserAvatar } from "../ui/UserAvatar";
+import { NotificationBell } from "./NotificationBell";
+import { UserMenu } from "./UserMenu";
+import { useSearchStore } from "../search/searchStore";
+import { useBillingStore } from "@/stores/billingStore";
+import { Hint } from "@/components/ui/hint";
 
 const ICON_MAP: Record<string, React.ElementType> = {
   LayoutDashboard,
@@ -67,8 +67,10 @@ export function DesktopSidebar() {
     tasks,
     user,
     toggleFavorite,
-    openProfileModal,
+    openQuickAdd,
   } = useApp();
+  const openSearch = useSearchStore((s) => s.setOpen);
+  const openUpgrade = useBillingStore((s) => s.openUpgrade);
 
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -127,56 +129,97 @@ export function DesktopSidebar() {
 
   return (
     <aside
-      className={`hidden lg:flex flex-col shrink-0 h-screen sticky top-0 bg-sidebar text-sidebar-foreground border-r border-border overflow-y-auto transition-all duration-300 ease-in-out z-30 ${
+      className={`hidden lg:flex flex-col shrink-0 h-screen sticky top-0 bg-sidebar text-sidebar-foreground border-r border-border overflow-hidden transition-all duration-300 ease-in-out z-30 ${
         isCollapsed ? "w-[72px] px-2 py-4" : "w-64 px-3.5 py-5"
       }`}
     >
       {/* Brand Header with Unified Top Toggle */}
+      {/* Top (stays put): logo, search, quick add */}
       <div
-        className={`flex items-center mb-5 ${isCollapsed ? "justify-center" : "justify-between px-2"}`}
+        className={`shrink-0 flex items-center mb-5 ${isCollapsed ? "justify-center" : "justify-between px-2"}`}
       >
         {!isCollapsed ? (
           <>
             <AuraLogo size="sm" subtitle="trymonkmode.in" />
 
             {/* Collapse Button */}
-            <button
-              onClick={toggleCollapse}
-              title="Collapse Sidebar"
-              className="p-1.5 rounded-xl hover:bg-sidebar-accent text-muted-foreground hover:text-sidebar-foreground transition cursor-pointer"
-            >
-              <PanelLeftClose className="w-4 h-4" />
-            </button>
+            <Hint label="Collapse sidebar" side="right">
+              <button
+                onClick={toggleCollapse}
+                aria-label="Collapse sidebar"
+                className="p-1.5 rounded-xl hover:bg-sidebar-accent text-muted-foreground hover:text-sidebar-foreground transition cursor-pointer"
+              >
+                <PanelLeftClose className="w-5 h-5" />
+              </button>
+            </Hint>
           </>
         ) : (
-          /* Collapsed Mode */
+          /* Collapsed: the logo turns into an "open" button on hover.
+             Both faces sit in the same fixed box, so nothing around it moves. */
+          <Hint label="Expand sidebar" side="right">
           <button
             onClick={toggleCollapse}
-            title="Expand Sidebar"
-            className="group relative flex items-center justify-center p-1 rounded-2xl hover:bg-sidebar-accent transition cursor-pointer"
+            aria-label="Expand sidebar"
+            className="group relative w-11 h-11 flex items-center justify-center rounded-2xl hover:bg-sidebar-accent transition-colors cursor-pointer"
           >
-            <div className="group-hover:hidden">
+            <span className="absolute inset-0 flex items-center justify-center transition-opacity duration-150 group-hover:opacity-0">
               <AuraLogo size="sm" showText={false} />
-            </div>
-            <div className="hidden group-hover:flex items-center justify-center w-8 h-8 rounded-xl bg-sidebar-accent text-foreground">
-              <PanelLeftOpen className="w-4 h-4" />
-            </div>
+            </span>
+            <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-150 group-hover:opacity-100 text-foreground">
+              <PanelLeftOpen className="w-6 h-6" />
+            </span>
           </button>
+          </Hint>
         )}
       </div>
 
-      {/* Navigation Sections */}
-      <div className="space-y-4 flex-1">
+      {/* Search and Quick add (used to live in the top header) */}
+      <div className="shrink-0 space-y-1.5 mb-4">
+        <Hint label="Search (⌘K)" side="right" disabled={!isCollapsed}>
+        <button
+          type="button"
+          onClick={() => openSearch(true)}
+          aria-label={isCollapsed ? "Search" : undefined}
+          className={`w-full flex items-center gap-2.5 rounded-xl border border-border bg-muted/40 text-xs text-muted-foreground hover:text-foreground transition cursor-pointer ${
+            isCollapsed ? "justify-center p-2.5" : "px-3 py-2"
+          }`}
+        >
+          <Search className="w-4 h-4 shrink-0" />
+          {!isCollapsed && (
+            <>
+              <span className="flex-1 text-left">Search</span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-muted border border-border/80">⌘K</span>
+            </>
+          )}
+        </button>
+        </Hint>
+        <Hint label="Quick add" side="right" disabled={!isCollapsed}>
+        <button
+          type="button"
+          onClick={openQuickAdd}
+          aria-label={isCollapsed ? "Quick add" : undefined}
+          className={`w-full flex items-center gap-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 shadow-sm transition cursor-pointer ${
+            isCollapsed ? "justify-center p-2.5" : "px-3 py-2"
+          }`}
+        >
+          <Plus className="w-4 h-4 shrink-0" />
+          {!isCollapsed && <span>Quick add</span>}
+        </button>
+        </Hint>
+      </div>
+
+      {/* Pages: the only part that scrolls */}
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar space-y-4 pb-2">
         {userFavorites.length > 0 && (
           <div className="space-y-1 pb-3 mb-2 border-b border-border/70">
             {!isCollapsed ? (
               <div className="px-3 mb-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                <Star className="w-3 h-3 text-[#0052FF]" />
+                <Star className="w-3 h-3 text-primary" />
                 <span>Favorites</span>
               </div>
             ) : (
               <div className="w-full flex justify-center py-1">
-                <Star className="w-3 h-3 text-[#0052FF]" />
+                <Star className="w-3 h-3 text-primary" />
               </div>
             )}
 
@@ -197,24 +240,23 @@ export function DesktopSidebar() {
                     key={`fav-${pageItem.key}`}
                     className="relative group/fav"
                   >
+                    <Hint label={pageItem.name} side="right" disabled={!isCollapsed}>
                     <button
                       onClick={() => setActiveModule(pageItem.key)}
-                      title={
-                        isCollapsed ? `${pageItem.name} (Favorite)` : undefined
-                      }
+                      aria-label={isCollapsed ? pageItem.name : undefined}
                       className={`w-full flex items-center rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                         isCollapsed
                           ? "justify-center p-2.5"
                           : "justify-between px-3 py-2.5"
                       } ${
                         isActive
-                          ? "bg-[#0052FF] text-white shadow-md shadow-blue-500/25 font-bold"
+                          ? "bg-primary text-white shadow-md shadow-blue-500/25 font-bold"
                           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Icon
-                          className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-[#0052FF]"}`}
+                          className={`w-4 h-4 shrink-0 ${isActive ? "text-white" : "text-primary"}`}
                         />
                         {!isCollapsed && (
                           <span
@@ -239,43 +281,30 @@ export function DesktopSidebar() {
 
                       {/* Collapsed Dot Badge Indicator */}
                       {isCollapsed && badge && !isActive && (
-                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0052FF]" />
+                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary" />
                       )}
                     </button>
+                    </Hint>
 
-                    {/* 3-Dot Menu for Favorites */}
+                    {/* Star: one click takes it out of favorites */}
                     {!isCollapsed && (
-                      <div className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover/fav:opacity-100 transition">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              onClick={(e) => e.stopPropagation()}
-                              className={`p-1 rounded-lg transition cursor-pointer ${
-                                isActive
-                                  ? "text-white hover:bg-white/20"
-                                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                              }`}
-                              title="Favorite Options"
-                            >
-                              <MoreVertical className="w-3.5 h-3.5" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            align="end"
-                            className="w-44 text-xs"
+                      <div className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover/fav:opacity-100 focus-within:opacity-100 transition">
+                        <Hint label={true ? "Remove from favorites" : "Add to favorites"} side="right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavorite(pageItem.key);
+                            }}
+                            aria-label={true ? "Remove from favorites" : "Add to favorites"}
+                            aria-pressed={true}
+                            className={`p-1 rounded-lg transition cursor-pointer active:scale-90 ${
+                              isActive ? "text-white hover:bg-white/20" : "text-muted-foreground hover:text-amber-500 hover:bg-muted"
+                            }`}
                           >
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleFavorite(pageItem.key);
-                              }}
-                              className="cursor-pointer flex items-center gap-2 text-rose-500 font-medium"
-                            >
-                              <Star className="w-3.5 h-3.5" />
-                              <span>Remove Favorite</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                            <Star className={`w-3.5 h-3.5 ${true ? (isActive ? "fill-white" : "fill-amber-400 text-amber-400") : ""}`} />
+                          </button>
+                        </Hint>
                       </div>
                     )}
                   </div>
@@ -309,20 +338,17 @@ export function DesktopSidebar() {
 
                 return (
                   <div key={item.key} className="relative group">
+                    <Hint label={`${item.name}${badge ? ` (${badge})` : ""}`} side="right" disabled={!isCollapsed}>
                     <button
                       onClick={() => setActiveModule(item.key)}
-                      title={
-                        isCollapsed
-                          ? `${item.name}${badge ? ` (${badge})` : ""}`
-                          : undefined
-                      }
+                      aria-label={isCollapsed ? item.name : undefined}
                       className={`w-full flex items-center rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                         isCollapsed
                           ? "justify-center p-2.5"
                           : "justify-between px-3 py-2.5"
                       } ${
                         isActive
-                          ? "bg-[#0052FF] text-white shadow-md shadow-blue-500/25 font-bold"
+                          ? "bg-primary text-white shadow-md shadow-blue-500/25 font-bold"
                           : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                       }`}
                     >
@@ -353,49 +379,30 @@ export function DesktopSidebar() {
 
                       {/* Collapsed Dot Badge Indicator */}
                       {isCollapsed && badge && !isActive && (
-                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0052FF]" />
+                        <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary" />
                       )}
                     </button>
+                    </Hint>
 
-                    {/* 3-Dot Options Dropdown (Reveals on Hover) */}
+                    {/* Star: one click pins the page to Favorites at the top */}
                     {!isCollapsed && (
-                      <div className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              onClick={(e) => e.stopPropagation()}
-                              className={`p-1 rounded-lg transition cursor-pointer ${
-                                isActive
-                                  ? "text-white hover:bg-white/20"
-                                  : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                              }`}
-                              title="Menu Options"
-                            >
-                              <MoreVertical className="w-3.5 h-3.5" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent
-                            align="end"
-                            className="w-44 text-xs space-y-1"
+                      <div className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition">
+                        <Hint label={isFavorited ? "Remove from favorites" : "Add to favorites"} side="right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavorite(item.key);
+                            }}
+                            aria-label={isFavorited ? "Remove from favorites" : "Add to favorites"}
+                            aria-pressed={isFavorited}
+                            className={`p-1 rounded-lg transition cursor-pointer active:scale-90 ${
+                              isActive ? "text-white hover:bg-white/20" : "text-muted-foreground hover:text-amber-500 hover:bg-muted"
+                            }`}
                           >
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                toggleFavorite(item.key);
-                              }}
-                              className="cursor-pointer flex items-center gap-2 font-medium"
-                            >
-                              <Star
-                                className={`w-3.5 h-3.5 ${isFavorited ? "text-[#0052FF] fill-[#0052FF]" : "text-muted-foreground"}`}
-                              />
-                              <span>
-                                {isFavorited
-                                  ? "Remove from Favorites"
-                                  : "Add to Favorites"}
-                              </span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                            <Star className={`w-3.5 h-3.5 ${isFavorited ? (isActive ? "fill-white" : "fill-amber-400 text-amber-400") : ""}`} />
+                          </button>
+                        </Hint>
                       </div>
                     )}
                   </div>
@@ -406,43 +413,44 @@ export function DesktopSidebar() {
         ))}
       </div>
 
-      {/* Bottom Profile Footer */}
-      {!isCollapsed && (
-        <div className="mt-3 pt-2">
-          <div
-            onClick={openProfileModal}
-            className="flex items-center justify-between p-2.5 rounded-2xl ios-card border border-border/80 hover:border-[#0052FF]/50 transition cursor-pointer group"
+      {/* Bottom: notifications, upgrade and the profile menu */}
+      <div className="shrink-0 mt-2 pt-3 border-t border-border/70 space-y-1">
+        <NotificationBell variant="row" collapsed={isCollapsed} />
+        {user.planTier === "free" && (
+          <Hint label="Upgrade to Pro" side="right" disabled={!isCollapsed}>
+          <button
+            type="button"
+            onClick={() => openUpgrade()}
+            aria-label={isCollapsed ? "Upgrade to Pro" : undefined}
+            className={`w-full flex items-center gap-2.5 rounded-xl text-xs font-semibold text-sidebar-foreground hover:bg-sidebar-accent transition cursor-pointer ${
+              isCollapsed ? "justify-center p-2.5" : "px-3 py-2"
+            }`}
           >
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <UserAvatar
-                name={user.name || "Member"}
-                avatarUrl={user.avatar}
-                size="sm"
-              />
-              <div className="overflow-hidden">
-                <span className="text-xs font-bold text-card-foreground block truncate group-hover:text-[#0052FF] transition">
-                  {user.name || "Member"}
-                </span>
+            <Crown className="w-4 h-4 text-primary shrink-0" />
+            {!isCollapsed && <span>Upgrade to Pro</span>}
+          </button>
+          </Hint>
+        )}
+        <UserMenu side="right" align="end" hint={isCollapsed ? user.name || "Profile" : undefined}>
+          <button
+            type="button"
+            aria-label={isCollapsed ? user.name || "Profile" : undefined}
+            className={`w-full flex items-center gap-2.5 rounded-xl hover:bg-sidebar-accent transition cursor-pointer text-left ${
+              isCollapsed ? "justify-center p-1.5" : "p-2"
+            }`}
+          >
+            <UserAvatar name={user.name || "Member"} avatarUrl={user.avatar} size="sm" frame={user.avatarFrame} />
+            {!isCollapsed && (
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-bold text-card-foreground truncate">{user.name || "Member"}</span>
                 <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                  <Flame className="w-3 h-3 text-[#0052FF] inline" />{" "}
-                  {user.streak || 0}d streak • Lvl {user.level || 1}
+                  <Flame className="w-3 h-3 text-primary" /> {user.streak || 0}d streak · Lvl {user.level || 1}
                 </span>
-              </div>
-            </div>
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                openProfileModal();
-              }}
-              className="p-1 rounded-lg text-muted-foreground group-hover:text-[#0052FF] transition"
-              title="Settings & Profile"
-            >
-              <Settings className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+              </span>
+            )}
+          </button>
+        </UserMenu>
+      </div>
     </aside>
   );
 }

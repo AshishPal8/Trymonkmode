@@ -21,6 +21,9 @@ export interface ChallengeStoreState {
   open: (id: number | null) => Promise<void>;
   /** Admins only. */
   create: (input: NewChallengeInput) => Promise<boolean>;
+  /** Pro: a private challenge with friends. */
+  createCustom: (input: NewChallengeInput & { memberIds: number[] }) => Promise<boolean>;
+  removeCustom: (id: number) => Promise<void>;
   join: (id: number) => Promise<void>;
   leave: (id: number) => Promise<void>;
   checkIn: (id: number) => Promise<void>;
@@ -79,6 +82,10 @@ export const useChallengeStore = create<ChallengeStoreState>()((set, get) => {
       }
     },
 
+    createCustom: async (input) => run(() => challengesApi.createCustom(input), "Couldn't create the challenge."),
+    removeCustom: async (id) => {
+      await run(() => challengesApi.removeCustom(id), "Couldn't delete the challenge.");
+    },
     create: async (input) => {
       const ok = await run(() => challengesApi.create(input), "Couldn't create the challenge.");
       if (ok) triggerCelebrationConfetti();

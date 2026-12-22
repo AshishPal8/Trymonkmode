@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import type { BillingConfig, MyBilling, PaidPlanId } from "@/lib/types";
-import { apiErrorMessage, billingApi } from "@/lib/api";
+import { apiErrorMessage, billingApi, UPGRADE_REQUIRED_EVENT } from "@/lib/api";
 import { openRazorpayCheckout } from "@/lib/razorpayCheckout";
 import { triggerCelebrationConfetti } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
@@ -12,9 +12,11 @@ export interface BillingStoreState {
   config: BillingConfig | null;
   billing: MyBilling | null;
   isUpgradeOpen: boolean;
+  /** Why the dialog opened (e.g. a Free limit was hit). */
+  upgradeReason: string | null;
   step: UpgradeStep;
 
-  openUpgrade: () => void;
+  openUpgrade: (reason?: string) => void;
   closeUpgrade: () => void;
   /** Plan info (loaded once per session once payments are on). */
   loadConfig: () => Promise<void>;
@@ -36,10 +38,11 @@ export const useBillingStore = create<BillingStoreState>()((set, get) => {
     config: null,
     billing: null,
     isUpgradeOpen: false,
+    upgradeReason: null,
     step: "choose",
 
-    openUpgrade: () => {
-      set({ isUpgradeOpen: true, step: "choose" });
+    openUpgrade: (reason) => {
+      set({ isUpgradeOpen: true, step: "choose", upgradeReason: typeof reason === "string" ? reason : null });
       get().loadConfig();
     },
     closeUpgrade: () => {
@@ -106,3 +109,10 @@ export const useBillingStore = create<BillingStoreState>()((set, get) => {
     },
   };
 });
+
+// The API client fires this when the server says a Free limit was hit.
+if (typeof window !== "undefined") {
+  window.addEventListener(UPGRADE_REQUIRED_EVENT, (e) => {
+    useBillingStore.getState().openUpgrade((e as CustomEvent<string>).detail);
+  });
+}

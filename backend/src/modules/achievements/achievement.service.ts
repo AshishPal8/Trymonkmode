@@ -26,6 +26,14 @@ export function ensureAchievementsSeeded(): Promise<void> {
     .insert(achievements)
     .values(DEFAULT_ACHIEVEMENTS.map((a, orderIndex) => ({ ...a, orderIndex })))
     .onConflictDoNothing({ target: achievements.key })
+    // Badges seeded before rarity existed get theirs (only if still "common").
+    .then(() =>
+      Promise.all(
+        DEFAULT_ACHIEVEMENTS.filter((a) => a.rarity && a.rarity !== "common").map((a) =>
+          db.update(achievements).set({ rarity: a.rarity! }).where(and(eq(achievements.key, a.key), eq(achievements.rarity, "common"))),
+        ),
+      ),
+    )
     .then(() => undefined)
     .catch((err) => {
       seeding = null; // try again next time
@@ -129,6 +137,7 @@ export async function listMyAchievementsService(userId: number) {
       title: a.title,
       description: a.description,
       emoji: a.emoji,
+      rarity: a.rarity,
       threshold: a.threshold,
       unit: RULES[a.rule as AchievementRule]?.unit ?? "",
       unlockedAt,
@@ -146,7 +155,7 @@ export async function listMyAchievementsService(userId: number) {
 export async function getUnseenAchievementsService(userId: number, runCheck: boolean) {
   if (runCheck) await checkAchievementsService(userId);
   return db
-    .select({ id: achievements.id, title: achievements.title, description: achievements.description, emoji: achievements.emoji, xpReward: achievements.xpReward })
+    .select({ id: achievements.id, title: achievements.title, description: achievements.description, emoji: achievements.emoji, xpReward: achievements.xpReward, rarity: achievements.rarity })
     .from(userAchievements)
     .innerJoin(achievements, eq(achievements.id, userAchievements.achievementId))
     .where(and(eq(userAchievements.userId, userId), isNull(userAchievements.seenAt)))

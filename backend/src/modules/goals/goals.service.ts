@@ -1,9 +1,11 @@
+import { assertCanAdd } from "../billing/entitlements.js";
 import { and, asc, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "../../config/db.js";
 import { goals, goalMilestones, tasks, focusSessions } from "../../db/schema.js";
 import { BadRequestError, NotFoundError } from "../../utils/errors.js";
 import { addXp, XP } from "../../utils/xp.js";
 import type {
+  CreateGoalWithPlanInput,
   CreateGoalInput,
   UpdateGoalInput,
   CreateMilestoneInput,
@@ -151,7 +153,7 @@ export async function getGoalsService(userId: number, timeframe?: string) {
     .select()
     .from(goals)
     .where(and(eq(goals.userId, userId), timeframe ? eq(goals.timeframe, timeframe) : undefined))
-    .orderBy(desc(goals.createdAt));
+    .orderBy(desc(goals.isPinned), desc(goals.createdAt));
   const extras = await loadGoalExtras(
     userId,
     rows.map((g) => g.id),
@@ -204,8 +206,21 @@ export async function createGoalService(userId: number, input: CreateGoalInput) 
   return getGoalDetailService(userId, goal.id);
 }
 
-export async function updateGoalService(userId: number, goalId: number, input: UpdateGoalInput) {
+export async function updateGoalService(
+  userId: number,
+  goalId: number,
+  input: UpdateGoalInput,
+  user?: { userId: number; planTier: string },
+) {
   const before = await getOwnedGoal(userId, goalId);
+  // Re-opening a finished goal counts as adding an active one.
+  if (user && before.status === "done" && (input.status === "active" || input.status === "paused")) {
+    await assertCanAdd(user, "activeGoals");
+  }
+  // Pinning one goal un-pins the others.
+  if (input.isPinned) {
+    await db.update(goals).set({ isPinned: false }).where(and(eq(goals.userId, userId), eq(goals.isPinned, true)));
+  }
   await db
     .update(goals)
     .set({ ...input, updatedAt: new Date() })
@@ -338,4 +353,34 @@ export async function goalIdOfTask(userId: number, taskId: number): Promise<numb
     .where(and(eq(tasks.id, taskId), eq(tasks.userId, userId), isNotNull(tasks.goalId)))
     .limit(1);
   return t?.goalId ?? null;
+}
+
+/** Creates a goal, its milestones and their linked tasks in one transaction. */
+export async function createGoalWithPlanService(userId: number, input: CreateGoalWithPlanInput) {
+  const goalId = await db.transaction(async (tx) => {
+    const [goal] = await tx.insert(goals).values({ userId, ...input.goal, status: "active" }).returning({ id: goals.id });
+    const milestones = await tx
+      .insert(goalMilestones)
+      .values(input.milestones.map((m, i) => ({ goalId: goal.id, userId, title: m.title, dueDate: m.dueDate || null, orderIndex: i })))
+      .returning({ id: goalMilestones.id, orderIndex: goalMilestones.orderIndex });
+    const idByIndex = new Map(milestones.map((m) => [m.orderIndex, m.id]));
+    const taskRows = input.milestones.flatMap((m, i) =>
+      m.tasks.map((t) => ({
+        userId,
+        goalId: goal.id,
+        milestoneId: idByIndex.get(i)!,
+        title: t.title,
+        description: t.description,
+        priority: t.priority,
+        quadrant: t.priority === "P1" ? "urgent-important" : "notUrgent-important",
+        dueDate: t.dueDate,
+        tags: ["#Roadmap"],
+      })),
+    );
+    if (taskRows.length) await tx.insert(tasks).values(taskRows);
+    return goal.id;
+  });
+
+  await addXp(userId, XP.goalCreated);
+  return getGoalDetailService(userId, goalId);
 }

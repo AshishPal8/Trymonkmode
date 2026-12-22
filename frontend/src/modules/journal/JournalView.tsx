@@ -11,16 +11,18 @@ import {
   Heart,
   ChevronLeft,
   ChevronRight,
-  MoreHorizontal,
-  Check,
   Sparkles,
   Shuffle,
-  Flame
+  Flame,
+  BookOpen
 } from 'lucide-react';
 import { formatDatePretty, getTodayDateString } from '@/lib/utils';
 import { MoodType } from '@/lib/types';
 import { Button } from '@/components/ui/button';
+import { PageHeading, ToolbarButton, TOOLBAR_CONTROL } from "@/components/layout/PageToolbar";
+import { CustomSelect } from "@/components/ui/select";
 import { ModuleContainer } from '@/components/layout/ModuleContainer';
+import { JournalCompanionModal } from './JournalCompanionModal';
 
 type JournalTemplateId = 'lined-notebook' | 'bullet-grid' | 'stoic-reflection' | 'creative-scrapbook';
 
@@ -39,11 +41,11 @@ const DAILY_PROMPTS = [
 
 export function JournalView() {
   const { journalEntries, addJournalEntry, user } = useApp();
+  const [isCompanionOpen, setIsCompanionOpen] = useState(false);
 
   const todayStr = getTodayDateString();
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [activeTemplate, setActiveTemplate] = useState<JournalTemplateId>('lined-notebook');
-  const [showTemplateMenu, setShowTemplateMenu] = useState(false);
   const [showVault, setShowVault] = useState(false);
   const [currentPage, setCurrentPage] = useState<1 | 2>(1);
   const [showSaveToast, setShowSaveToast] = useState(false);
@@ -54,21 +56,20 @@ export function JournalView() {
   const [selectedMood, setSelectedMood] = useState<MoodType>(currentEntry?.mood || 'ecstatic');
   const [rating, setRating] = useState<number>(currentEntry?.rating || 5);
   const [howWasDay, setHowWasDay] = useState(
-    currentEntry?.howWasYourDay ||
-    'Achieved high velocity on project architecture and stayed in deep flow all morning.'
+    currentEntry?.howWasYourDay || ''
   );
-  const [gratitude1, setGratitude1] = useState(currentEntry?.gratitude[0] || 'The opportunity to build great software');
-  const [gratitude2, setGratitude2] = useState(currentEntry?.gratitude[1] || 'Vibrant health and sharp mental focus ✨');
+  const [gratitude1, setGratitude1] = useState(currentEntry?.gratitude[0] || '');
+  const [gratitude2, setGratitude2] = useState(currentEntry?.gratitude[1] || '');
   const [achievement, setAchievement] = useState(
-    currentEntry?.proudestAchievement || 'Mastered distributed queue architectures with zero build errors.'
+    currentEntry?.proudestAchievement || ''
   );
   const [affirmation, setAffirmation] = useState(
-    currentEntry?.affirmation || 'I am focused, resilient, and creating meaningful work 🌿'
+    currentEntry?.affirmation || ''
   );
   const [selectedStickers, setSelectedStickers] = useState<string[]>(currentEntry?.stickers || ['star', 'coffee']);
   const [promptIndex, setPromptIndex] = useState(0);
   const [dailyPromptAnswer, setDailyPromptAnswer] = useState(
-    currentEntry?.dailyPromptAnswer || 'Learned to prioritize deep uninterrupted execution over shallow urgency.'
+    currentEntry?.dailyPromptAnswer || ''
   );
   const [isLocked, setIsLocked] = useState(false);
 
@@ -106,7 +107,7 @@ export function JournalView() {
       setGratitude1('');
       setGratitude2('');
       setAchievement('');
-      setAffirmation('I am focused, resilient, and creating meaningful work 🌿');
+      setAffirmation('');
       setSelectedStickers(['star']);
       setDailyPromptAnswer('');
       setIsLocked(false);
@@ -180,119 +181,53 @@ export function JournalView() {
 
   return (
     <ModuleContainer>
-      {/* 1. Header with Consistent Width & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            Daily Journal
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {formatDatePretty(selectedDate)} · {templates.find(t => t.id === activeTemplate)?.label} · A4 Stationery Sheet
-          </p>
-        </div>
-
-        {/* Action Toolbar */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Day Navigation Buttons */}
-          <div className="flex items-center gap-1 p-1 bg-card border border-border rounded-xl shadow-sm">
-            <button
-              onClick={() => navigateDay(-1)}
-              title="Previous Day"
-              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <button
-              onClick={() => handleDateSelect(todayStr)}
-              className="px-2.5 py-0.5 text-[11px] font-bold text-[#0052FF] hover:bg-[#0052FF]/10 rounded-lg transition cursor-pointer"
-            >
-              Today
-            </button>
-
-            <button
-              onClick={() => navigateDay(1)}
-              title="Next Day"
-              className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Template Menu (3-dots Dropdown) */}
-          <div className="relative">
-            <button
-              onClick={() => setShowTemplateMenu(!showTemplateMenu)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-card text-xs font-semibold hover:bg-muted transition cursor-pointer shadow-sm text-card-foreground"
-            >
-              <span>{templates.find(t => t.id === activeTemplate)?.icon}</span>
-              <span className="hidden sm:inline">{templates.find(t => t.id === activeTemplate)?.label}</span>
-              <MoreHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
-            </button>
-
-            {showTemplateMenu && (
-              <div className="absolute right-0 mt-2 w-56 p-2 bg-card border border-border rounded-xl shadow-2xl z-50 animate-fadeIn text-xs space-y-1">
-                <span className="text-[10px] font-bold text-muted-foreground px-2 py-1 uppercase block">
-                  Select Template
-                </span>
-                {templates.map(tpl => (
-                  <button
-                    key={tpl.id}
-                    onClick={() => {
-                      setActiveTemplate(tpl.id);
-                      setShowTemplateMenu(false);
-                    }}
-                    className={`w-full flex items-center justify-between p-2 rounded-lg text-left transition cursor-pointer ${activeTemplate === tpl.id
-                      ? 'bg-[#0052FF]/10 text-[#0052FF] font-bold'
-                      : 'hover:bg-muted text-card-foreground'
-                      }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span>{tpl.icon}</span>
-                      <span>{tpl.label}</span>
-                    </div>
-                    {activeTemplate === tpl.id && <Check className="w-3.5 h-3.5 text-[#0052FF]" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Lock / Unlock */}
+      {/* Heading with the journal's controls at the end */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <PageHeading title="Journal" subtitle="Write it out. Only you can see this." />
+        <div className="flex flex-wrap items-center gap-2">
+          <CustomSelect
+            className={`${TOOLBAR_CONTROL} w-40`}
+            value={activeTemplate}
+            onChange={(v) => setActiveTemplate(v as JournalTemplateId)}
+            options={templates.map((t) => ({ value: t.id, label: `${t.icon} ${t.label}` }))}
+          />
           <button
+            type="button"
             onClick={() => setIsLocked(!isLocked)}
-            className="p-2 rounded-xl border border-border bg-card text-xs font-semibold flex items-center gap-1 cursor-pointer text-muted-foreground hover:text-foreground shadow-sm"
-            title={isLocked ? 'Encrypted' : 'Unlocked'}
+            aria-pressed={isLocked}
+            aria-label={isLocked ? "Unlock this entry" : "Lock this entry"}
+            title={isLocked ? "Unlock this entry" : "Lock this entry"}
+            className={`${TOOLBAR_CONTROL} w-9 shrink-0 rounded-xl border border-border bg-card flex items-center justify-center cursor-pointer hover:bg-muted transition`}
           >
-            {isLocked ? <Lock className="w-3.5 h-3.5 text-rose-500" /> : <Unlock className="w-3.5 h-3.5 text-muted-foreground" />}
+            {isLocked ? <Lock className="w-4 h-4 text-amber-500" /> : <Unlock className="w-4 h-4 text-muted-foreground" />}
           </button>
-
-          {/* Vault Toggle */}
-          <Button
-            onClick={() => {
-              setShowVault(!showVault);
-              setShowTemplateMenu(false);
-            }}
-            className="bg-card text-card-foreground border border-border hover:bg-muted rounded-xl text-xs font-semibold px-3 py-1.5 h-auto cursor-pointer shadow-sm"
-          >
-            {showVault ? 'Write Entry' : `Vault (${journalEntries.length})`}
-          </Button>
+          <ToolbarButton
+            variant={showVault ? "default" : "outline"}
+            icon={<BookOpen className="w-3.5 h-3.5" />}
+            label={`Vault · ${journalEntries.length}`}
+            onClick={() => setShowVault(!showVault)}
+          />
+          <ToolbarButton icon={<Sparkles className="w-3.5 h-3.5" />} label="Reflect" onClick={() => setIsCompanionOpen(true)} />
         </div>
       </div>
-
-      {/* 2. Compact Slim Date Strip (Hidden when in Vault view) */}
+      <JournalCompanionModal isOpen={isCompanionOpen} onClose={() => setIsCompanionOpen(false)} />
+      {/* Date strip with the page's actions beside it (hidden in the vault) */}
       {!showVault && (
-        <div className="px-3 py-1.5 rounded-2xl ios-card flex items-center justify-between gap-1 overflow-x-auto">
+        <div className="flex items-center gap-2">
+        <div className="flex-1 min-w-0 px-3 py-1.5 rounded-2xl ios-card flex items-center justify-between gap-1 overflow-x-auto">
+          <button type="button" onClick={() => navigateDay(-1)} aria-label="Previous day" className="hidden sm:flex p-1.5 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer">
+            <ChevronLeft className="w-4 h-4" />
+          </button>
           {weekDates.map(item => {
             const isSelected = selectedDate === item.dateStr;
             return (
               <button
                 key={item.dateStr}
                 onClick={() => handleDateSelect(item.dateStr)}
-                className={`flex-1 py-1 px-1 rounded-xl transition cursor-pointer flex flex-col items-center justify-center min-w-[44px] ${isSelected
-                  ? 'bg-[#0052FF] text-white font-bold shadow-sm'
+                className={`flex-1 py-1 px-1 rounded-xl transition cursor-pointer flex flex-col items-center justify-center min-w-[38px] sm:min-w-[44px] ${isSelected
+                  ? 'bg-primary text-white font-bold shadow-sm'
                   : item.isToday
-                    ? 'bg-[#0052FF]/10 text-[#0052FF] font-bold'
+                    ? 'bg-primary/10 text-primary font-bold'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                   }`}
               >
@@ -304,6 +239,10 @@ export function JournalView() {
               </button>
             );
           })}
+          <button type="button" onClick={() => navigateDay(1)} aria-label="Next day" className="hidden sm:flex p-1.5 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer">
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
         </div>
       )}
 
@@ -362,9 +301,6 @@ export function JournalView() {
                   <h2 className="text-2xl sm:text-3xl font-handwriting font-bold tracking-wide">
                     {formatDatePretty(selectedDate)}
                   </h2>
-                  <span className="text-[11px] font-sans font-semibold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full">
-                    Page {currentPage} of 2
-                  </span>
                 </div>
 
                 {/* Star Day Rating & Page Turn Flip */}
@@ -387,24 +323,7 @@ export function JournalView() {
                     ))}
                   </div>
 
-                  <div className="flex items-center gap-1 border-l border-border pl-2">
-                    <button
-                      type="button"
-                      onClick={() => setCurrentPage(1)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-semibold cursor-pointer transition ${currentPage === 1 ? 'bg-[#0052FF] text-white' : 'text-muted-foreground hover:bg-muted'
-                        }`}
-                    >
-                      P1
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCurrentPage(2)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-semibold cursor-pointer transition ${currentPage === 2 ? 'bg-[#0052FF] text-white' : 'text-muted-foreground hover:bg-muted'
-                        }`}
-                    >
-                      P2
-                    </button>
-                  </div>
+                  <PageFlip page={currentPage} onChange={setCurrentPage} />
                 </div>
               </div>
 
@@ -433,7 +352,7 @@ export function JournalView() {
               {currentPage === 1 && (
                 <div className="space-y-5">
                   {/* Daily Reflection Prompt Card (Streak Booster & XP Points Reward) */}
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-[#0052FF]/5 to-purple-500/10 border border-amber-500/25 space-y-2 relative overflow-hidden shadow-sm">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-primary/5 to-purple-500/10 border border-amber-500/25 space-y-2 relative overflow-hidden shadow-sm">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 font-sans">
                         <Sparkles className="w-4 h-4 text-amber-500 fill-amber-500" />
@@ -553,7 +472,7 @@ export function JournalView() {
                   {activeTemplate === 'stoic-reflection' && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
-                        <span className="text-xs font-bold text-[#0052FF] uppercase font-sans">
+                        <span className="text-xs font-bold text-primary uppercase font-sans">
                           ☀️ Morning Intention & Control
                         </span>
                         <textarea
@@ -632,7 +551,7 @@ export function JournalView() {
                             type="button"
                             onClick={() => toggleSticker(st.id)}
                             className={`px-4 py-2 rounded-full text-base font-handwriting font-bold border transition cursor-pointer ${isChecked
-                              ? 'bg-[#0052FF] text-white border-[#0052FF] shadow-sm scale-105'
+                              ? 'bg-primary text-white border-primary shadow-sm scale-105'
                               : 'bg-card border-border text-muted-foreground hover:text-foreground'
                               }`}
                           >
@@ -649,6 +568,18 @@ export function JournalView() {
             {/* Bottom A4 Sheet Footer */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-4 border-t border-border mt-6 pl-3 sm:pl-6 gap-3 sm:gap-0">
               <div className="flex items-center gap-2 sm:gap-2.5 text-xs text-muted-foreground font-mono">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage(currentPage === 1 ? 2 : 1)}
+                  className="font-sans font-semibold text-primary flex items-center gap-1 cursor-pointer hover:underline whitespace-nowrap"
+                >
+                  {currentPage === 1 ? (
+                    <>Next page: stickers <ChevronRight className="w-3.5 h-3.5" /></>
+                  ) : (
+                    <><ChevronLeft className="w-3.5 h-3.5" /> Back to page 1</>
+                  )}
+                </button>
+                <span className="text-border">·</span>
                 <span className="whitespace-nowrap">{howWasDay.length} chars</span>
                 <span className="text-border">·</span>
                 <div className="inline-flex items-center gap-1 text-amber-500 font-semibold whitespace-nowrap">
@@ -659,7 +590,7 @@ export function JournalView() {
 
               <Button
                 type="submit"
-                className="px-6 sm:px-7 py-2.5 sm:py-3 rounded-full bg-[#0052FF] hover:bg-[#0043D6] text-white font-bold text-xs shadow-md transition transform active:scale-95 cursor-pointer flex items-center justify-center gap-2"
+                className="px-6 sm:px-7 py-2.5 sm:py-3 rounded-full bg-primary hover:bg-primary-hover text-white font-bold text-xs shadow-md transition transform active:scale-95 cursor-pointer flex items-center justify-center gap-2"
               >
                 <Send className="w-4 h-4" />
                 <span>Save Journal (+40 XP · Streak 🔥)</span>
@@ -690,6 +621,13 @@ export function JournalView() {
       ) : (
         /* 4. Vault View */
         <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setShowVault(false)}
+            className="flex items-center gap-1 text-sm font-semibold text-primary cursor-pointer"
+          >
+            <ChevronLeft className="w-4 h-4" /> Back to writing
+          </button>
           <div className="flex items-center justify-between pb-1">
             <h3 className="text-sm font-bold text-foreground">Archived Journal Vault</h3>
             <span className="text-xs text-muted-foreground font-mono">{journalEntries.length} entries</span>
@@ -703,11 +641,11 @@ export function JournalView() {
                   handleDateSelect(entry.date);
                   setShowVault(false);
                 }}
-                className="p-5 rounded-2xl ios-card space-y-2 cursor-pointer hover:border-[#0052FF] transition"
+                className="p-5 rounded-2xl ios-card space-y-2 cursor-pointer hover:border-primary transition"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-card-foreground flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#0052FF]" />
+                    <Calendar className="w-3.5 h-3.5 text-primary" />
                     {formatDatePretty(entry.date)}
                   </span>
                   <span className="text-xs text-amber-400">
@@ -732,5 +670,21 @@ export function JournalView() {
         </div>
       )}
     </ModuleContainer>
+  );
+}
+
+/** "‹ Page 1 of 2 ›": clear arrows instead of P1 / P2. */
+function PageFlip({ page, onChange }: { page: 1 | 2; onChange: (page: 1 | 2) => void }) {
+  const arrow = "p-1 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-default";
+  return (
+    <div className="flex items-center gap-1 border-l border-border pl-2 font-sans">
+      <button type="button" onClick={() => onChange(1)} disabled={page === 1} aria-label="Previous page" className={arrow}>
+        <ChevronLeft className="w-4 h-4" />
+      </button>
+      <span className="text-xs font-semibold text-muted-foreground tabular-nums whitespace-nowrap">Page {page} of 2</span>
+      <button type="button" onClick={() => onChange(2)} disabled={page === 2} aria-label="Next page" className={arrow}>
+        <ChevronRight className="w-4 h-4" />
+      </button>
+    </div>
   );
 }

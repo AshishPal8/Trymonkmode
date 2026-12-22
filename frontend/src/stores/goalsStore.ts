@@ -27,6 +27,7 @@ export function toGoalItem(g: any): GoalItem {
     deadline: g.deadline ?? null,
     color: g.color || "#0052FF",
     icon: g.icon || "Target",
+    isPinned: !!g.isPinned,
     progress: g.progress ?? 0,
     focusMinutes: g.focusMinutes ?? 0,
     taskTotal: g.taskTotal ?? 0,
@@ -116,6 +117,10 @@ export const useGoalsStore = create<GoalsStoreState>()((set, get) => {
       const before = get().goals.find((g) => g.id === id);
       // Show the change right away; the server's version replaces it.
       if (before) replace({ ...before, ...updates } as GoalItem);
+      // Only one goal can be pinned.
+      if (updates.isPinned) {
+        set((s) => ({ goals: s.goals.map((g) => (g.id === id ? g : { ...g, isPinned: false })) }));
+      }
       try {
         const res = await goalsApi.updateGoal(Number(id), updates);
         const goal = toGoalItem(res.data.data);

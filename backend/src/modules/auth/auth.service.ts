@@ -1,3 +1,6 @@
+import { levelForXp } from "../../utils/xp.js";
+import { isPaidTier } from "../billing/billing.plans.js";
+import { effectiveAccent } from "../billing/accents.js";
 import { eq, and, gt, desc, isNull, lt, or } from "drizzle-orm";
 import crypto from "crypto";
 import { db } from "../../config/db.js";
@@ -86,7 +89,10 @@ function shapeProfile(
     bio: user.bio,
     role: user.role,
     streak: user.streak,
-    level: user.level,
+    // Level always follows XP (it used to be kept only in the browser).
+    level: levelForXp(user.xp).level,
+    levelStartXp: levelForXp(user.xp).levelStartXp,
+    nextLevelXp: levelForXp(user.xp).nextLevelXp,
     xp: user.xp,
     theme: settings.theme,
     timezone: settings.timezone,
@@ -99,6 +105,16 @@ function shapeProfile(
     notifyHabitReminders: settings.notifyHabitReminders,
     restDays: Array.isArray(settings.restDays) ? settings.restDays : [],
     planTier: effectivePlanTier(plan.planTier, plan.planStatus, plan.planExpiresAt),
+    accent: effectiveAccent(settings.accent, effectivePlanTier(plan.planTier, plan.planStatus, plan.planExpiresAt)),
+    avatarFrame: isPaidTier(effectivePlanTier(plan.planTier, plan.planStatus, plan.planExpiresAt)) ? user.avatarFrame : "none",
+    weeklyFocusGoalMinutes: settings.weeklyFocusGoalMinutes ?? null,
+    pomodoro: {
+      focus: settings.focusDuration,
+      shortBreak: settings.shortBreakDuration,
+      longBreak: settings.longBreakDuration,
+      longBreakEvery: settings.longBreakEvery,
+    },
+    calendarFeedToken: settings.calendarFeedToken ?? null,
     planStatus: plan.planStatus,
     planExpiresAt: plan.planExpiresAt,
     favorites,

@@ -30,6 +30,12 @@ export const tasks = pgTable('tasks', {
   completedAt: timestamp('completed_at', { withTimezone: true }),
   reminderSent: boolean('reminder_sent').notNull().default(false),
   quadrant: varchar('quadrant', { length: 50 }).notNull().default('notUrgent-important'),
+  // Repeat rule, e.g. { freq: 'weekly', days: [1, 3] }. Null = one-off task.
+  recurrence: jsonb('recurrence'),
+  // The next occurrence made when this one was completed (so re-ticking doesn't make another).
+  recurrenceNextId: integer('recurrence_next_id'),
+  // Tasks that must be done first (Pro). Ids of the user's own tasks.
+  blockedBy: jsonb('blocked_by').notNull().default([]),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, (table) => [

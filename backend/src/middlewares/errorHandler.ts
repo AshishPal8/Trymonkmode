@@ -12,11 +12,13 @@ export function errorHandler(
   let statusCode: number = HttpStatus.INTERNAL_SERVER_ERROR;
   let message = "Internal Server Error";
   let errors: unknown[] | undefined = undefined;
+  let code: string | undefined = undefined;
 
   if (err instanceof AppError) {
     statusCode = err.statusCode;
     message = err.message;
     errors = err.errors;
+    code = err.code;
   } else if (err.code === "23505") {
     statusCode = HttpStatus.CONFLICT;
     message = "A record with this unique identifier already exists.";
@@ -34,6 +36,7 @@ export function errorHandler(
   res.status(statusCode).json({
     success: false,
     message,
+    ...(code ? { code } : {}),
     ...(errors ? { errors } : {}),
     ...(env.NODE_ENV === "development" && !(err instanceof AppError)
       ? { stack: err.stack }

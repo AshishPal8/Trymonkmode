@@ -1,3 +1,4 @@
+import { levelForXp } from "../../utils/xp.js";
 import { eq, and, gte } from "drizzle-orm";
 import { db } from "../../config/db.js";
 import { getStreakStatusService } from "../streak/streak.service.js";
@@ -389,8 +390,8 @@ export async function getAnalyticsService(
     streak,
     streakStatus,
     xp: user?.xp || 0,
-    level: user?.level || 1,
-    xpToNextLevel: Math.floor(1000 * Math.pow(1.3, (user?.level || 1) - 1)),
+    level: levelForXp(user?.xp || 0).level,
+    xpToNextLevel: levelForXp(user?.xp || 0).nextLevelXp,
     peakDayName,
     optimalTimeWindow,
     optimalTimeDescription,

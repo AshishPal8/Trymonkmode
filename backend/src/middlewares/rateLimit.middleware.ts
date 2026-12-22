@@ -130,3 +130,9 @@ export const webhookLimiter = limiter("webhook", {
 
 /** Friend requests, invites, groups, focus rooms. */
 export const socialLimiter = limiter("social", { windowMs: 60 * MINUTE, limit: 40 });
+
+/** AI calls cost real money: a tight per-user limit on top of credits. */
+export const aiLimiter = limiter("ai", { windowMs: MINUTE, limit: 10 });
+
+/** Data exports read everything: a few per hour is plenty. */
+export const exportLimiter = limiter("export", { windowMs: 60 * MINUTE, limit: 10 });

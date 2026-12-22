@@ -11,9 +11,10 @@ export const publicUserColumns = {
   name: users.name,
   username: users.username,
   avatar: users.avatar,
+  avatarFrame: users.avatarFrame,
 };
 
-export type PublicUser = { id: number; name: string; username: string | null; avatar: string | null };
+export type PublicUser = { id: number; name: string; username: string | null; avatar: string | null; avatarFrame?: string };
 
 // ─── Username (made once at sign-up, never changed) ──────────────────────────
 

@@ -13,7 +13,7 @@ export const createFocusSessionSchema = z.object({
 });
 
 export const listFocusSessionsSchema = z.object({
-  days: z.coerce.number().int().min(1).max(365).optional(),
+  days: z.coerce.number().int().min(1).max(3650).optional(),
 });
 
 export type CreateFocusSessionInput = z.infer<typeof createFocusSessionSchema>;

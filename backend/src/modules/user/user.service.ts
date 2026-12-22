@@ -32,6 +32,7 @@ export async function updateProfileService(
   if (input.avatar !== undefined) userUpdates.avatar = input.avatar;
   if (input.title !== undefined) userUpdates.title = input.title;
   if (input.bio !== undefined) userUpdates.bio = input.bio;
+  if (input.avatarFrame !== undefined) userUpdates.avatarFrame = input.avatarFrame;
 
   if (Object.keys(userUpdates).length > 0) {
     userUpdates.updatedAt = new Date();
@@ -41,6 +42,11 @@ export async function updateProfileService(
 
   const settingsUpdates: any = {};
   if (input.theme !== undefined) settingsUpdates.theme = input.theme;
+  if (input.accent !== undefined) settingsUpdates.accent = input.accent;
+  if (input.weeklyFocusGoalMinutes !== undefined) settingsUpdates.weeklyFocusGoalMinutes = input.weeklyFocusGoalMinutes;
+  for (const key of ["focusDuration", "shortBreakDuration", "longBreakDuration", "longBreakEvery"] as const) {
+    if (input[key] !== undefined) settingsUpdates[key] = input[key];
+  }
   if (input.timezone !== undefined) settingsUpdates.timezone = input.timezone;
   if (input.notificationsEnabled !== undefined) {
     settingsUpdates.notificationsEnabled = input.notificationsEnabled;

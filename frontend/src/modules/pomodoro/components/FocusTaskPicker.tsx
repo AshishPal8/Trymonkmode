@@ -31,7 +31,7 @@ export function FocusTaskPicker() {
 
   return (
     <div className="w-full max-w-md text-left">
-      <label className="block text-[11px] font-semibold text-muted-foreground mb-1 px-1">
+      <label className="hidden sm:block text-[11px] font-semibold text-muted-foreground mb-1 px-1">
         What are you working on?
       </label>
       <CustomSelect

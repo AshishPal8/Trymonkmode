@@ -1,3 +1,4 @@
+import { assertCanAdd } from "../billing/entitlements.js";
 import { Router, type Request } from "express";
 import { authenticate } from "../../middlewares/auth.middleware.js";
 import { validate } from "../../middlewares/validate.js";
@@ -34,6 +35,7 @@ router.post(
   socialLimiter,
   validate({ body: createGroupSchema }),
   asyncHandler(async (req, res) => {
+    await assertCanAdd(req.user!, "ownedGroups");
     const data = await createGroupService(currentUserId(req), myName(req), req.body);
     sendResponse({ res, statusCode: HttpStatus.CREATED, message: "Group created!", data });
   }),

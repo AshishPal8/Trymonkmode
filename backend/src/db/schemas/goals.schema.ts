@@ -36,6 +36,8 @@ export const goals = pgTable('goals', {
   deadline: date('deadline'),
   color: varchar('color', { length: 50 }).notNull().default('#0052FF'),
   icon: varchar('icon', { length: 50 }).notNull().default('Target'),
+  // Shown on the dashboard. At most one pinned goal per user.
+  isPinned: boolean('is_pinned').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 }, (table) => [

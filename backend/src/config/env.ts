@@ -55,6 +55,8 @@ const envSchema = z.object({
   // Plan ids from Razorpay (run `bun run billing:create-plans` once to create them).
   RAZORPAY_PLAN_PRO_MONTHLY: z.string().default(""),
   RAZORPAY_PLAN_PRO_YEARLY: z.string().default(""),
+  // Google Gemini (AI features). Get a key at aistudio.google.com. Empty = AI off.
+  GEMINI_API_KEY: z.string().default(""),
   FIREBASE_SERVICE_ACCOUNT_KEY: z.string().optional(),
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),

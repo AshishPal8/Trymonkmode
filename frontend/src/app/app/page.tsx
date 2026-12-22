@@ -4,9 +4,12 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { AppProvider, useApp } from "@/lib/store";
 import { LOGGED_OUT_FLAG } from "@/stores/userStore";
+import { ACCENT_STORAGE_KEY, DEFAULT_ACCENT, applyAccent } from "@/lib/themes";
+import { useFocusStore } from "@/stores/focusStore";
 import { DesktopSidebar } from "@/components/navigation/DesktopSidebar";
 import { TopHeader } from "@/components/navigation/TopHeader";
 import { MobileTabBar } from "@/components/navigation/MobileTabBar";
+import { GlobalSearch } from "@/components/search/GlobalSearch";
 import { QuickAddModal } from "@/components/common/QuickAddModal";
 import { UserProfileModal } from "@/components/profile/UserProfileModal";
 
@@ -38,6 +41,7 @@ import { soundFX } from "@/lib/utils";
 import { toast } from "@/components/ui/toast";
 import { Bell, X as CloseIcon } from "lucide-react";
 import { UpgradeModal } from "@/components/billing/UpgradeModal";
+import { DailyPlannerModal } from "@/components/ai/DailyPlannerModal";
 import { useBillingStore } from "@/stores/billingStore";
 
 const NOTIFICATION_MODULES = new Set<string>(["tasks", "calendar", "habits", "leaderboard", "challenges", "groups", "pomodoro"]);
@@ -51,6 +55,22 @@ function MainAppShell() {
     loadModuleData,
     user,
   } = useApp();
+
+  // Paint the app in the user's accent colour (Pro); the public pages stay blue.
+  const accent = user.accent ?? DEFAULT_ACCENT;
+  React.useEffect(() => {
+    applyAccent(accent);
+    try {
+      localStorage.setItem(ACCENT_STORAGE_KEY, accent);
+    } catch {}
+    return () => applyAccent(null);
+  }, [accent]);
+
+  // Break lengths saved on the server (so they follow the user across devices).
+  const pomodoro = user.pomodoro;
+  React.useEffect(() => {
+    if (pomodoro) useFocusStore.getState().setBreakSettings({ shortBreak: pomodoro.shortBreak, longBreak: pomodoro.longBreak, longBreakEvery: pomodoro.longBreakEvery });
+  }, [pomodoro]);
 
   // Done / Snooze tapped on a notification.
   const runNotificationAction = React.useCallback(
@@ -171,7 +191,7 @@ function MainAppShell() {
     return (
       <div className="h-screen w-screen flex flex-col items-center justify-center bg-[var(--background)] select-none">
         <div className="flex flex-col items-center gap-3 animate-in fade-in-50 duration-300">
-          <div className="w-9 h-9 border-2 border-[#0052FF]/20 border-t-[#0052FF] rounded-full animate-spin" />
+          <div className="w-9 h-9 border-2 border-primary/20 border-t-primary rounded-full animate-spin" />
           <span className="text-xs font-bold text-slate-500 dark:text-zinc-400 tracking-wide animate-pulse">
             Loading Monk Mode...
           </span>
@@ -229,14 +249,14 @@ function MainAppShell() {
 
       {/* 2. Main Content Area */}
       <div className="flex flex-col flex-1 h-full min-w-0 overflow-y-auto">
-        {/* Top Sticky Header */}
+        {/* Thin top bar on phones and tablets (the sidebar holds these on desktop) */}
         <TopHeader />
 
         {/* System Push Notification Permission Request Banner */}
         {showNotificationBanner && (
-          <div className="mx-4 sm:mx-6 lg:mx-8 mt-4 p-3 rounded-2xl bg-gradient-to-r from-[#0052FF]/10 via-[#0052FF]/5 to-transparent border border-[#0052FF]/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="mx-4 sm:mx-6 lg:mx-8 mt-4 p-3 rounded-2xl bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border border-primary/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-[#0052FF] text-white shadow-xs">
+              <div className="p-2 rounded-xl bg-primary text-white shadow-xs">
                 <Bell className="w-4 h-4" />
               </div>
               <div>
@@ -260,7 +280,7 @@ function MainAppShell() {
               <button
                 type="button"
                 onClick={handleEnableNotifications}
-                className="px-3.5 py-1.5 rounded-lg bg-[#0052FF] hover:bg-[#0047E0] text-white text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-xs transition cursor-pointer flex items-center gap-1.5"
               >
                 <Bell className="w-3.5 h-3.5" />
                 <span>Allow Notifications</span>
@@ -286,6 +306,8 @@ function MainAppShell() {
 
       {/* Upgrade to Pro (Razorpay checkout) */}
       <UpgradeModal />
+      <DailyPlannerModal />
+      <GlobalSearch />
     </div>
   );
 }

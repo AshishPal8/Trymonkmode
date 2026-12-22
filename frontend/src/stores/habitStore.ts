@@ -41,10 +41,11 @@ export const useHabitStore = create<HabitStoreState>()(
           description: habit.description,
           category: habit.category,
           icon: habit.icon,
-          timeFrom: habit.timeFrom,
-          timeTo: habit.timeTo,
-          reminderEnabled: habit.reminderEnabled ?? (!!habit.timeFrom),
-          reminderTime: habit.timeFrom || undefined,
+          color: habit.color,
+          timeFrom: habit.timeFrom || undefined,
+          timeTo: habit.timeTo || undefined,
+          reminderEnabled: habit.reminderEnabled ?? false,
+          reminderTime: habit.reminderTime || undefined,
           targetDays: habit.targetDays || [0, 1, 2, 3, 4, 5, 6],
         })
           // Swap the temporary local id for the real one, so edits, toggles
@@ -75,10 +76,11 @@ export const useHabitStore = create<HabitStoreState>()(
             description: updates.description,
             category: updates.category,
             icon: updates.icon,
+            color: updates.color,
             timeFrom: updates.timeFrom,
             timeTo: updates.timeTo,
-            reminderEnabled: updates.reminderEnabled ?? (!!updates.timeFrom),
-            reminderTime: updates.timeFrom || undefined,
+            reminderEnabled: updates.reminderEnabled,
+            reminderTime: updates.reminderTime,
             targetDays: updates.targetDays,
           }).then(() => {
             useAnalyticsStore.getState().fetchAnalytics();

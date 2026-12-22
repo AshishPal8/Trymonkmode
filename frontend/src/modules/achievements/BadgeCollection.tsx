@@ -6,13 +6,28 @@ import type { MyAchievement, MyAchievements } from "@/lib/types";
 import { achievementsApi } from "@/lib/api";
 import { formatDatePretty } from "@/lib/utils";
 
+// Rarer badges get a coloured frame, a glow once unlocked, and a label.
+const RARITY = {
+  common: { label: "", frame: "border-border", glow: "", tag: "" },
+  rare: { label: "Rare", frame: "border-sky-400/50", glow: "shadow-[0_0_18px_-4px_rgba(56,189,248,0.55)]", tag: "bg-sky-500/10 text-sky-600 dark:text-sky-400" },
+  epic: { label: "Epic", frame: "border-violet-400/60", glow: "shadow-[0_0_22px_-4px_rgba(167,139,250,0.65)]", tag: "bg-violet-500/10 text-violet-600 dark:text-violet-400" },
+  legendary: {
+    label: "Legendary",
+    frame: "border-amber-400/70",
+    glow: "shadow-[0_0_26px_-4px_rgba(251,191,36,0.7)] bg-gradient-to-b from-amber-400/10 to-transparent",
+    tag: "bg-gradient-to-r from-amber-400 to-orange-500 text-white",
+  },
+} as const;
+
 function Badge({ badge }: { badge: MyAchievement }) {
   const isUnlocked = !!badge.unlockedAt;
+  const r = RARITY[badge.rarity ?? "common"];
   return (
     <div
-      className={`ios-card rounded-2xl border border-border p-3 text-center space-y-1.5 ${isUnlocked ? "" : "opacity-60"}`}
+      className={`relative ios-card rounded-2xl border p-3 ${r.label ? "pt-6" : ""} text-center space-y-1.5 ${r.frame} ${isUnlocked ? r.glow : "opacity-60"}`}
       title={badge.description}
     >
+      {r.label && <span className={`absolute top-1.5 right-1.5 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md ${r.tag}`}>{r.label}</span>}
       <div className={`text-3xl ${isUnlocked ? "" : "grayscale"}`}>{badge.emoji}</div>
       <p className="text-xs font-bold text-foreground leading-tight">{badge.title}</p>
       <p className="text-[10px] text-muted-foreground leading-snug">{badge.description}</p>

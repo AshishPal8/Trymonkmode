@@ -1,7 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from "axios";
-import type { AchievementInput, LeaderboardSort, NewChallengeInput, NewGroupInput } from "./types";
+import type { AchievementInput, AiConfig, LeaderboardSort, NewChallengeInput, NewGroupInput } from "./types";
 
-const API_BASE_URL =
+export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   (typeof window !== "undefined" ? "/api/v1" : "http://localhost:4000/api/v1");
 
@@ -62,9 +62,16 @@ const processQueue = (
   failedQueue = [];
 };
 
+/** Fired when the server answers with code UPGRADE_REQUIRED (a Free limit was hit). */
+export const UPGRADE_REQUIRED_EVENT = "trymonk:upgrade-required";
+
 api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
+    const body = error.response?.data as { code?: string; message?: string } | undefined;
+    if (body?.code === "UPGRADE_REQUIRED" && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(UPGRADE_REQUIRED_EVENT, { detail: body.message }));
+    }
     const originalRequest = error.config as InternalAxiosRequestConfig & {
       _retry?: boolean;
     };
@@ -181,6 +188,11 @@ export const tasksApi = {
   updateTask: (id: number, data: any) => api.patch(`/tasks/${id}`, data),
   toggleTask: (id: number) => api.post(`/tasks/${id}/toggle`),
   deleteTask: (id: number) => api.delete(`/tasks/${id}`),
+  /** Many at once: new tasks, and new date/time for existing ones. */
+  bulk: (input: {
+    create: { title: string; description?: string; priority: string; quadrant: string; dueDate: string; dueTime?: string; tags?: string[] }[];
+    schedule: { id: number; dueDate?: string; dueTime?: string | null; priority?: string; quadrant?: string }[];
+  }) => api.post("/tasks/bulk", input),
 };
 
 export const habitsApi = {
@@ -214,6 +226,11 @@ export const goalsApi = {
   getGoals: (timeframe?: string) =>
     api.get("/goals", { params: { timeframe } }),
   createGoal: (data: any) => api.post("/goals", data),
+  /** Goal + milestones + their tasks in one go (an approved AI roadmap). */
+  createWithPlan: (data: {
+    goal: Record<string, unknown>;
+    milestones: { title: string; dueDate?: string; tasks: { title: string; dueDate: string; priority: string; description?: string }[] }[];
+  }) => api.post("/goals/with-plan", data),
   getGoal: (id: number) => api.get(`/goals/${id}`),
   updateGoal: (id: number, data: any) => api.patch(`/goals/${id}`, data),
   deleteGoal: (id: number) => api.delete(`/goals/${id}`),
@@ -234,6 +251,22 @@ export const goalsApi = {
     api.delete(`/goals/milestones/${milestoneId}`),
   reorderMilestones: (goalId: number, milestoneIds: number[]) =>
     api.put(`/goals/${goalId}/milestones/order`, { milestoneIds }),
+};
+
+/** Water, steps and sleep for one day (dashboard trackers). */
+export interface BodyDay {
+  day: string;
+  waterGlasses: number;
+  steps: number;
+  sleepMinutes: number;
+  goals: { waterGoalGlasses: number; stepsGoal: number; sleepGoalMinutes: number };
+}
+
+export const bodyApi = {
+  getDay: (day: string) => api.get<{ data: BodyDay }>(`/body/${day}`),
+  updateDay: (day: string, data: Partial<Pick<BodyDay, "waterGlasses" | "steps" | "sleepMinutes">>) =>
+    api.patch<{ data: BodyDay }>(`/body/${day}`, data),
+  updateGoals: (data: Partial<BodyDay["goals"]>) => api.patch<{ data: BodyDay["goals"] }>("/body/goals", data),
 };
 
 export const notesApi = {
@@ -278,7 +311,27 @@ export const usersApi = {
 
 export const analyticsApi = {
   getAnalytics: () => api.get("/analytics"),
+  /** 12-month insights (Pro; Free gets { locked: true }). */
+  getInsights: () => api.get("/analytics/insights"),
+  /** XP and level by month (Pro; Free gets { locked: true }). */
+  getLevels: () => api.get("/analytics/levels"),
 };
+
+export type ExportKind = "json" | "tasks.csv" | "money.csv" | "focus.csv";
+
+/** Downloads one export file (Pro) through the browser's save dialog. */
+export async function downloadExport(kind: ExportKind) {
+  const res = await api.get(`/export/${kind}`, { responseType: "blob" });
+  const name = /filename="([^"]+)"/.exec(String(res.headers["content-disposition"] || ""))?.[1] || `trymonkmode-${kind}`;
+  const url = URL.createObjectURL(res.data as Blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export const streakApi = {
   get: () => api.get("/streak"),
@@ -346,6 +399,9 @@ export const challengesApi = {
   leave: (id: number) => api.post(`/challenges/${id}/leave`),
   checkIn: (id: number) => api.post(`/challenges/${id}/check-in`),
   remove: (id: number) => api.delete(`/challenges/${id}`),
+  /** Pro: your own private challenge with invited friends. */
+  createCustom: (input: NewChallengeInput & { memberIds: number[] }) => api.post("/challenges/custom", input),
+  removeCustom: (id: number) => api.delete(`/challenges/custom/${id}`),
 };
 
 export const achievementsApi = {
@@ -373,6 +429,69 @@ export const groupsApi = {
   joinRoom: (id: number, roomId: number) => api.post(`/groups/${id}/rooms/${roomId}/join`),
 };
 
+export const aiApi = {
+  me: () => api.get("/ai/me"),
+  setConsent: (input: { journal?: boolean; finance?: boolean }) => api.patch("/ai/consent", input),
+  breakdown: (input: { title: string; description?: string; existing?: string[] }) => api.post("/ai/tasks/breakdown", input),
+  planDay: (input: { text: string; date?: string; dayStart?: string; dayEnd?: string }) => api.post("/ai/plan-day", input),
+  weeklyReport: () => api.get("/ai/reports/weekly"),
+  generateWeeklyReport: () => api.post("/ai/reports/weekly"),
+  briefing: () => api.get("/ai/briefing"),
+  habitCoach: () => api.get("/ai/habits/coach"),
+  rescheduleOverdue: () => api.post("/ai/tasks/reschedule"),
+  sortMatrix: (note?: string) => api.post("/ai/tasks/matrix", { note }),
+  noteAssist: (noteId: number) => api.post(`/ai/notes/${noteId}/assist`),
+  resourceSummary: (bookmarkId: number) => api.post(`/ai/resources/${bookmarkId}/summary`),
+  organizeResources: () => api.post("/ai/resources/organize"),
+  generateHabitCoach: () => api.post("/ai/habits/coach"),
+  journalCompanion: (range: 7 | 30) => api.get("/ai/journal/companion", { params: { range } }),
+  generateJournalCompanion: (range: 7 | 30) => api.post("/ai/journal/companion", { range }),
+  financeSummary: (month?: string) => api.get("/ai/finance/summary", { params: { month } }),
+  generateFinanceSummary: (month?: string) => api.post("/ai/finance/summary", { month }),
+  goalRoadmap: (input: { goal: string; days: number; minutesPerDay: number; level?: "beginner" | "intermediate" | "advanced" }) =>
+    api.post("/ai/goals/roadmap", input),
+  admin: {
+    stats: (month?: string) => api.get("/ai/admin/stats", { params: { month } }),
+    users: (params: { month?: string; q?: string; limit?: number }) => api.get("/ai/admin/users", { params }),
+    user: (id: number) => api.get(`/ai/admin/users/${id}`),
+    grant: (input: { userId: number; credits: number; reason: string }) => api.post("/ai/admin/grants", input),
+    config: () => api.get("/ai/admin/config"),
+    updateConfig: (input: Partial<AiConfig>) => api.patch("/ai/admin/config", input),
+    test: (input: { prompt: string; model: "fast" | "smart" }) => api.post("/ai/admin/test", input),
+  },
+};
+
+export const calendarSyncApi = {
+  enable: () => api.post("/calendar-sync"),
+  disable: () => api.delete("/calendar-sync"),
+};
+
+export const searchApi = {
+  search: (q: string) => api.get("/search", { params: { q } }),
+};
+
+export const moneyApi = {
+  plan: () => api.get("/money/plan"),
+  setBudget: (category: string, monthlyLimit: number) => api.put("/money/budgets", { category, monthlyLimit }),
+  removeBudget: (category: string) => api.delete("/money/budgets", { data: { category } }),
+  addSavings: (input: { name: string; emoji: string; target: number; saved?: number; deadline?: string | null }) => api.post("/money/savings", input),
+  updateSavings: (id: number, input: { addAmount?: number; name?: string; target?: number }) => api.patch(`/money/savings/${id}`, input),
+  removeSavings: (id: number) => api.delete(`/money/savings/${id}`),
+  recurring: () => api.get("/money/recurring"),
+  addRecurring: (input: { title: string; amount: number; type: "expense" | "income"; category: string; dayOfMonth: number }) => api.post("/money/recurring", input),
+  updateRecurring: (id: number, input: { active?: boolean; amount?: number; dayOfMonth?: number }) => api.patch(`/money/recurring/${id}`, input),
+  removeRecurring: (id: number) => api.delete(`/money/recurring/${id}`),
+  report: () => api.get("/money/report"),
+};
+
+export const templatesApi = {
+  list: () => api.get("/templates"),
+  create: (input: { name: string; emoji: string; items: { title: string; priority?: string; dayOffset?: number; dueTime?: string; subtasks?: string[] }[] }) =>
+    api.post("/templates", input),
+  remove: (id: number) => api.delete(`/templates/${id}`),
+  apply: (id: number, date: string) => api.post(`/templates/${id}/apply`, { date }),
+};
+
 export const billingApi = {
   config: () => api.get("/billing/config"),
   me: () => api.get("/billing/me"),
@@ -397,6 +516,8 @@ export const focusApi = {
   /** "Focusing now" for friends and groups. `endsAt` null = stopwatch. */
   setPresence: (endsAt: string | null) => api.put("/focus/presence", { endsAt }),
   clearPresence: () => api.delete("/focus/presence"),
+  /** Weekly focus report (Pro). `weeksAgo` 0 = this week. */
+  report: (weeksAgo = 0) => api.get("/focus/report", { params: { weeksAgo } }),
 };
 
 export const notificationsApi = {

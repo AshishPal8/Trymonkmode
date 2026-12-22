@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowLeft, Calendar, Edit2, Minus, Plus, Timer, Trash2 } from "lucide-react";
+import { ArrowLeft, Calendar, Edit2, Minus, Pin, PinOff, Plus, Timer, Trash2 } from "lucide-react";
 import { useApp } from "@/lib/store";
 import type { GoalItem, GoalStatus } from "@/lib/types";
 import { Input } from "@/components/ui/input";
@@ -114,6 +114,17 @@ export function GoalDetailView({ goal, onBack, onEdit }: GoalDetailViewProps) {
           All goals
         </button>
         <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => updateGoal(goal.id, { isPinned: !goal.isPinned })}
+            aria-pressed={goal.isPinned}
+            title="Show this goal on the dashboard"
+            className={`${CONTROL} px-3 text-xs gap-1.5 ${goal.isPinned ? "text-primary border-primary/40" : ""}`}
+          >
+            {goal.isPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+            {goal.isPinned ? "Unpin" : "Pin to dashboard"}
+          </Button>
           <Button type="button" variant="outline" onClick={() => onEdit(goal)} className={`${CONTROL} px-3 text-xs gap-1.5`}>
             <Edit2 className="w-3.5 h-3.5" /> Edit
           </Button>

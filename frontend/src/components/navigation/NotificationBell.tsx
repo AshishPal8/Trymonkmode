@@ -7,6 +7,7 @@ import { useApp } from "@/lib/store";
 import { notificationsApi, type InboxItem } from "@/lib/api";
 import type { ActiveModuleId } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,7 +29,11 @@ function timeAgo(iso: string) {
   }
 }
 
-export function NotificationBell() {
+/**
+ * The notifications inbox. `variant="row"` is the sidebar version: a full-width
+ * row ("Notifications" + count) that opens the inbox to the right.
+ */
+export function NotificationBell({ variant = "icon", collapsed = false }: { variant?: "icon" | "row"; collapsed?: boolean } = {}) {
   const { setActiveModule } = useApp();
   const [items, setItems] = React.useState<InboxItem[]>([]);
   const [unread, setUnread] = React.useState(0);
@@ -97,24 +102,48 @@ export function NotificationBell() {
 
   return (
     <DropdownMenu>
+      <Hint label="Notifications" side="right" disabled={!(variant === "row" && collapsed)}>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-          className="relative text-muted-foreground hover:bg-muted rounded-xl cursor-pointer"
-        >
-          <Bell className="w-4 h-4" />
-          {unread > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold leading-4 text-center">
-              {unread > 9 ? "9+" : unread}
-            </span>
-          )}
-        </Button>
+        {variant === "row" ? (
+          <button
+            type="button"
+            aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            className={`relative w-full flex items-center gap-2.5 rounded-xl text-xs font-semibold text-sidebar-foreground hover:bg-sidebar-accent transition cursor-pointer ${
+              collapsed ? "justify-center p-2.5" : "px-3 py-2"
+            }`}
+          >
+            <Bell className="w-4 h-4 text-muted-foreground shrink-0" />
+            {!collapsed && <span className="flex-1 text-left">Notifications</span>}
+            {unread > 0 &&
+              (collapsed ? (
+                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
+              ) : (
+                <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-5 text-center">
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              ))}
+          </button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            className="relative text-muted-foreground hover:bg-muted rounded-xl cursor-pointer"
+          >
+            <Bell className="w-4 h-4" />
+            {unread > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold leading-4 text-center">
+                {unread > 9 ? "9+" : unread}
+              </span>
+            )}
+          </Button>
+        )}
       </DropdownMenuTrigger>
+      </Hint>
 
       <DropdownMenuContent
         align="end"
+        side={variant === "row" ? "right" : "bottom"}
         className="w-80 max-w-[calc(100vw-2rem)] p-0 text-xs border border-border shadow-2xl bg-card/95 backdrop-blur-xl"
       >
         <div className="flex items-center justify-between px-3.5 py-3 border-b border-border/60">

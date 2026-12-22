@@ -1,11 +1,9 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { useApp } from "@/lib/store";
 import {
   Plus,
-  ArrowUpRight,
-  ArrowDownLeft,
   Utensils,
   Car,
   Home,
@@ -13,11 +11,11 @@ import {
   ShoppingBag,
   HeartPulse,
   Briefcase,
+  Wallet,
   Trash2,
   CreditCard,
   ChevronLeft,
   ChevronRight,
-  Calendar,
   Sparkles,
 } from "lucide-react";
 import {
@@ -28,9 +26,20 @@ import {
 import { TransactionItem } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
+import { MoreMenu } from "@/components/layout/MoreMenu";
+import { PageToolbar, ToolbarButton, TOOLBAR_CONTROL } from "@/components/layout/PageToolbar";
+import { FinanceSummaryModal } from "./FinanceSummaryModal";
+import { MoneyPlanCard } from "./MoneyPlanCard";
+import { RecurringMoneyCard, SpendingReportCard } from "./FinanceProCards";
 import { CustomSelect } from "@/components/ui/select";
 import { CustomDatePicker } from "@/components/ui/date-picker";
 import { Modal } from "@/components/ui/modal";
+import { ChipChoice } from "@/components/ui/chip-choice";
+import { PAYMENT_METHODS, TX_CATEGORIES } from "./financeOptions";
+import { AmountInput, TypeToggle } from "./AmountInput";
+import { FinanceSideCard } from "./FinanceSideCard";
+import { MonkCard } from "./MonkCard";
+import { useUserStore } from "@/stores/userStore";
 import { Input } from "@/components/ui/input";
 
 type TimeframeMode = "daily" | "monthly" | "yearly" | "all";
@@ -39,6 +48,9 @@ export function FinanceView() {
   const { transactions, addTransaction, deleteTransaction } = useApp();
 
   const todayStr = getTodayDateString();
+  const [showSummary, setShowSummary] = useState(false);
+  const isPro = useUserStore((s) => s.user.planTier) !== "free";
+  const userName = useUserStore((s) => s.user.name);
   const [timeframe, setTimeframe] = useState<TimeframeMode>("monthly");
 
   // Selected date pointers
@@ -61,7 +73,7 @@ export function FinanceView() {
   const [type, setType] = useState<"expense" | "income">("expense");
   const [category, setCategory] = useState<TransactionItem["category"]>("Food");
   const [paymentMethod, setPaymentMethod] =
-    useState<TransactionItem["paymentMethod"]>("Apple Pay");
+    useState<TransactionItem["paymentMethod"]>("UPI");
   const [txDate, setTxDate] = useState(getTodayDateString());
 
   // Date Navigation Handlers
@@ -139,7 +151,6 @@ export function FinanceView() {
       .reduce((acc, curr) => acc + curr.amount, 0);
   }, [timeframeTransactions]);
 
-  const timeframeBalance = timeframeIncome - timeframeExpense;
 
   const handleCreateTransaction = (e: React.FormEvent) => {
     e.preventDefault();
@@ -178,6 +189,8 @@ export function FinanceView() {
         return <Home className="w-4 h-4 text-sky-500" />;
       case "Health":
         return <HeartPulse className="w-4 h-4 text-rose-500" />;
+      case "Other":
+        return <Wallet className="w-4 h-4 text-zinc-500" />;
       case "Shopping":
       default:
         return <ShoppingBag className="w-4 h-4 text-pink-500" />;
@@ -186,146 +199,93 @@ export function FinanceView() {
 
   return (
     <ModuleContainer>
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            Finance & Cashflow
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Apple Wallet style cashflow ledger with daily, monthly, and yearly
-            timeframes
-          </p>
-        </div>
+      {/* Period, date stepper and actions in one row */}
+      <PageToolbar
+        title="Finance"
+        subtitle="Where your money comes and goes."
+        left={
+          <>
+            <CustomSelect
+              className={`${TOOLBAR_CONTROL} w-24 sm:w-32 shrink-0`}
+              value={timeframe}
+              onChange={(v) => setTimeframe(v as TimeframeMode)}
+              options={[
+                { value: "daily", label: "Daily" },
+                { value: "monthly", label: "Monthly" },
+                { value: "yearly", label: "Yearly" },
+                { value: "all", label: "All time" },
+              ]}
+            />
+            {timeframe !== "all" && (
+              <div className="h-9 min-w-0 flex items-center rounded-xl border border-border bg-card">
+                <button type="button" onClick={handlePrevDate} aria-label="Previous period" className="h-full px-1 sm:px-2 text-muted-foreground hover:text-foreground cursor-pointer">
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="sm:px-1 text-xs font-semibold text-card-foreground truncate">
+                  {timeframe === "daily"
+                    ? formatDatePretty(selectedDate)
+                    : timeframe === "monthly"
+                      ? getMonthDisplayName(selectedMonth)
+                      : selectedYear}
+                </span>
+                <button type="button" onClick={handleNextDate} aria-label="Next period" className="h-full px-1 sm:px-2 text-muted-foreground hover:text-foreground cursor-pointer">
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </>
+        }
+      >
+        <MoreMenu items={[{ label: "AI summary", icon: <Sparkles className="w-4 h-4 text-primary" />, onSelect: () => setShowSummary(true) }]} />
+        <ToolbarButton icon={<Plus className="w-3.5 h-3.5" />} label="Add transaction" onClick={() => setShowAddModal(true)} />
+      </PageToolbar>
+      <FinanceSummaryModal isOpen={showSummary} onClose={() => setShowSummary(false)} />
 
-        <Button
-          onClick={() => setShowAddModal(true)}
-          className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl px-4 py-2 shadow-sm transition transform active:scale-95 cursor-pointer flex items-center gap-1.5"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Transaction</span>
-        </Button>
+      {/* Balance (3/4) with the Pro / AI card beside it (1/4) */}
+      <div className="grid lg:grid-cols-4 gap-4">
+      <div className="lg:col-span-3 ios-card rounded-3xl p-5 sm:p-6">
+        <MonkCard
+          periodLabel={
+            timeframe === "daily"
+              ? formatDatePretty(selectedDate)
+              : timeframe === "monthly"
+                ? getMonthDisplayName(selectedMonth)
+                : timeframe === "yearly"
+                  ? String(selectedYear)
+                  : "All time"
+          }
+          periodShort={
+            timeframe === "daily"
+              ? `${selectedDate.slice(8, 10)}/${selectedDate.slice(5, 7)}`
+              : timeframe === "monthly"
+                ? `${selectedMonth.slice(5, 7)}/${selectedMonth.slice(2, 4)}`
+                : timeframe === "yearly"
+                  ? String(selectedYear)
+                  : "∞"
+          }
+          income={timeframeIncome}
+          expense={timeframeExpense}
+          transactions={timeframeTransactions.length}
+          holder={userName}
+          isPro={isPro}
+        />
       </div>
 
-      {/* 1. Timeframe Switcher & Date Stepper Navigation */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2 rounded-2xl ios-card border border-border">
-        {/* Timeframe Tabs */}
-        <div className="flex p-1 rounded-xl bg-muted border border-border/80">
-          {(["daily", "monthly", "yearly", "all"] as const).map((tf) => (
-            <button
-              key={tf}
-              onClick={() => setTimeframe(tf)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition cursor-pointer ${
-                timeframe === tf
-                  ? "bg-[#0052FF] text-white shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {tf === "all" ? "All Time" : tf}
-            </button>
-          ))}
-        </div>
-
-        {/* Date Stepper Controls */}
-        {timeframe !== "all" && (
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrevDate}
-              className="p-1.5 rounded-lg bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
-              title="Previous period"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-muted/60 text-xs font-bold font-mono text-card-foreground border border-border">
-              <Calendar className="w-3.5 h-3.5 text-[#0052FF]" />
-              <span>
-                {timeframe === "daily"
-                  ? formatDatePretty(selectedDate)
-                  : timeframe === "monthly"
-                    ? getMonthDisplayName(selectedMonth)
-                    : `Year ${selectedYear}`}
-              </span>
-            </div>
-
-            <button
-              onClick={handleNextDate}
-              className="p-1.5 rounded-lg bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer"
-              title="Next period"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+        <FinanceSideCard isPro={isPro} onSummary={() => setShowSummary(true)} />
       </div>
 
-      {/* 2. Overview Balance Card */}
-      <div className="ios-card rounded-3xl p-6 sm:p-7 space-y-5">
-        <div className="flex items-start justify-between">
-          <div>
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              {timeframe === "daily"
-                ? "Daily Net Cashflow"
-                : timeframe === "monthly"
-                  ? `${getMonthDisplayName(selectedMonth)} Net Balance`
-                  : timeframe === "yearly"
-                    ? `${selectedYear} Annual Net Balance`
-                    : "Total Lifetime Balance"}
-            </span>
-            <div className="text-3xl sm:text-4xl font-bold font-mono text-card-foreground mt-1">
-              {formatCurrency(timeframeBalance)}
-            </div>
+      {/* Pro tools. Free users only see the short card above, not three big locked ones. */}
+      {isPro && (
+        <>
+          <MoneyPlanCard refreshKey={transactions.length} />
+          <div className="grid lg:grid-cols-2 gap-4">
+            <RecurringMoneyCard />
+            <SpendingReportCard refreshKey={transactions.length} />
           </div>
+        </>
+      )}
 
-          <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-[#0052FF]/10 text-[#0052FF] font-mono">
-            {timeframeTransactions.length}{" "}
-            {timeframeTransactions.length === 1
-              ? "Transaction"
-              : "Transactions"}
-          </span>
-        </div>
-
-        {/* Twin Pills: Spending & Income */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="p-4 rounded-2xl cat-inbox flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[#FF5C39] text-white">
-              <ArrowUpRight className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-[10px] font-semibold uppercase opacity-80">
-                {timeframe === "daily"
-                  ? "Day Spending"
-                  : timeframe === "monthly"
-                    ? "Month Spending"
-                    : "Spending"}
-              </span>
-              <p className="text-sm sm:text-base font-bold font-mono">
-                {formatCurrency(timeframeExpense)}
-              </p>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl cat-done flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-[#22C55E] text-white">
-              <ArrowDownLeft className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-[10px] font-semibold uppercase opacity-80">
-                {timeframe === "daily"
-                  ? "Day Income"
-                  : timeframe === "monthly"
-                    ? "Month Income"
-                    : "Income"}
-              </span>
-              <p className="text-sm sm:text-base font-bold font-mono">
-                {formatCurrency(timeframeIncome)}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Filterable Transactions List */}
+      {/* Filterable Transactions List */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold text-foreground">
@@ -338,7 +298,7 @@ export function FinanceView() {
                 onClick={() => setActiveTab(tab)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition cursor-pointer ${
                   activeTab === tab
-                    ? "bg-[#0052FF] text-white shadow-sm"
+                    ? "bg-primary text-white shadow-sm"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -370,7 +330,7 @@ export function FinanceView() {
                 );
                 setShowAddModal(true);
               }}
-              className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl px-4 py-2 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
+              className="bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl px-4 py-2 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Transaction</span>
@@ -428,141 +388,59 @@ export function FinanceView() {
       <Modal
         isOpen={showAddModal}
         onClose={() => setShowAddModal(false)}
-        title="Add Transaction"
-        description="Track cashflow, server expenses, subscriptions, or revenue."
-        icon={
-          type === "expense" ? (
-            <ArrowDownLeft className="w-4 h-4 text-[#FF5C39]" />
-          ) : (
-            <ArrowUpRight className="w-4 h-4 text-[#22C55E]" />
-          )
-        }
+        title={type === "expense" ? "Add expense" : "Add income"}
         topAccentColor={type === "expense" ? "#FF5C39" : "#22C55E"}
         maxWidth="md"
       >
-        <form onSubmit={handleCreateTransaction} className="space-y-3.5 pt-1">
-          <div className="grid grid-cols-2 gap-2 p-1 bg-muted/60 rounded-xl border border-border/60">
-            <button
-              type="button"
-              onClick={() => setType("expense")}
-              className={`py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                type === "expense"
-                  ? "bg-[#FF5C39] text-white shadow-sm font-bold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Expense (-)
-            </button>
-            <button
-              type="button"
-              onClick={() => setType("income")}
-              className={`py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                type === "income"
-                  ? "bg-[#22C55E] text-white shadow-sm font-bold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              Income (+)
-            </button>
-          </div>
+        <form onSubmit={handleCreateTransaction} className="space-y-4 pt-1">
+          <TypeToggle
+            value={type}
+            onChange={(t) => {
+              setType(t);
+              setCategory(TX_CATEGORIES[t][0]);
+            }}
+          />
 
-          <div>
-            <label className="block text-xs font-semibold text-muted-foreground mb-1">
-              Description / Merchant *
-            </label>
-            <Input
-              type="text"
-              required
-              placeholder="e.g. Server Hosting or Consulting"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </div>
+          <AmountInput key={type} value={amount} onChange={setAmount} tone={type} />
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                Amount (₹) *
-              </label>
+          <div className="space-y-4">
+            <div className="grid grid-cols-[1fr_auto] gap-2">
               <Input
-                type="number"
-                step="0.01"
+                type="text"
                 required
-                placeholder="50.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="font-mono"
+                maxLength={255}
+                placeholder={type === "expense" ? "What for? e.g. Lunch, Uber" : "From? e.g. Salary, freelance"}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
               />
+              <CustomDatePicker value={txDate} onChange={setTxDate} className="w-36" />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                Date
-              </label>
-              <CustomDatePicker value={txDate} onChange={setTxDate} />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                Category
-              </label>
-              <CustomSelect
-                value={category}
-                onChange={(val) =>
-                  setCategory(val as TransactionItem["category"])
-                }
-                options={[
-                  { value: "Salary", label: "Salary" },
-                  { value: "Food", label: "Food" },
-                  { value: "Transport", label: "Transport" },
-                  {
-                    value: "Tech & Subscriptions",
-                    label: "Tech & Subscriptions",
-                  },
-                  { value: "Shopping", label: "Shopping" },
-                  { value: "Health", label: "Health" },
-                  { value: "Rent", label: "Rent" },
-                ]}
-              />
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Category</label>
+              <ChipChoice value={category} onChange={setCategory} options={TX_CATEGORIES[type]} />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground mb-1">
-                Payment Method
+              <label className="block text-xs font-semibold text-muted-foreground mb-1.5">
+                {type === "expense" ? "Paid with" : "Received via"}
               </label>
-              <CustomSelect
-                value={paymentMethod}
-                onChange={(val) =>
-                  setPaymentMethod(val as TransactionItem["paymentMethod"])
-                }
-                options={[
-                  { value: "Apple Pay", label: "Apple Pay" },
-                  { value: "Credit Card", label: "Credit Card" },
-                  { value: "PayPal", label: "PayPal" },
-                  { value: "Bank Transfer", label: "Bank Transfer" },
-                  { value: "Cash", label: "Cash" },
-                ]}
-              />
+              <ChipChoice value={paymentMethod} onChange={setPaymentMethod} options={PAYMENT_METHODS} />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border/60">
-            <button
-              type="button"
-              onClick={() => setShowAddModal(false)}
-              className="px-4 py-2 text-xs font-semibold text-muted-foreground hover:text-foreground rounded-xl transition cursor-pointer"
-            >
-              Cancel
-            </button>
-            <Button
-              type="submit"
-              className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl px-5 py-2 shadow-sm cursor-pointer"
-            >
-              Save Transaction
-            </Button>
-          </div>
+          <Button
+            type="submit"
+            disabled={!(Number(amount) > 0) || !title.trim()}
+            style={{ backgroundColor: type === "expense" ? "#FF5C39" : "#22C55E" }}
+            className="w-full h-12 rounded-2xl text-white text-sm font-bold shadow-md transition active:scale-[0.98] hover:brightness-105 cursor-pointer disabled:opacity-50"
+          >
+            {Number(amount) > 0
+              ? `${type === "expense" ? "Add expense" : "Add income"} · ${formatCurrency(Number(amount))}`
+              : type === "expense"
+                ? "Add expense"
+                : "Add income"}
+          </Button>
         </form>
       </Modal>
     </ModuleContainer>

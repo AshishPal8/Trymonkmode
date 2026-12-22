@@ -22,6 +22,7 @@ import { calendarRoutes } from "./modules/calendar/calendar.route.js";
 import { habitRoutes } from "./modules/habits/habits.route.js";
 import { journalRoutes } from "./modules/journal/journal.route.js";
 import { goalRoutes } from "./modules/goals/goals.route.js";
+import { bodyRoutes } from "./modules/body/body.route.js";
 import { financeRoutes } from "./modules/finance/finance.route.js";
 import notesRoutes from "./modules/notes/notes.route.js";
 import { bookmarkRoutes } from "./modules/bookmarks/bookmarks.route.js";
@@ -38,6 +39,12 @@ import { challengeRoutes } from "./modules/challenges/challenge.route.js";
 import { achievementRoutes } from "./modules/achievements/achievement.route.js";
 import { groupRoutes } from "./modules/groups/group.route.js";
 import { billingRoutes, billingWebhook } from "./modules/billing/billing.route.js";
+import { aiRoutes } from "./modules/ai/ai.route.js";
+import { exportRoutes } from "./modules/export/export.route.js";
+import { templateRoutes } from "./modules/templates/templates.route.js";
+import { moneyRoutes } from "./modules/money/money.route.js";
+import { searchRoutes } from "./modules/search/search.route.js";
+import { calendarFeedPublicRoutes, calendarFeedSettingsRoutes } from "./modules/calfeed/calfeed.route.js";
 
 export const app = express();
 
@@ -111,6 +118,7 @@ app.use("/api/v1/calendar", calendarRoutes);
 app.use("/api/v1/habits", habitRoutes);
 app.use("/api/v1/journal", journalRoutes);
 app.use("/api/v1/goals", goalRoutes);
+app.use("/api/v1/body", bodyRoutes);
 app.use("/api/v1/finance", financeRoutes);
 app.use("/api/v1/notes", notesRoutes);
 app.use("/api/v1/bookmarks", bookmarkRoutes);
@@ -126,6 +134,13 @@ app.use("/api/v1/challenges", challengeRoutes);
 app.use("/api/v1/achievements", heavyLimiter, achievementRoutes);
 app.use("/api/v1/groups", groupRoutes);
 app.use("/api/v1/billing", billingRoutes);
+app.use("/api/v1/ai", aiRoutes);
+app.use("/api/v1/export", exportRoutes);
+app.use("/api/v1/templates", templateRoutes);
+app.use("/api/v1/money", moneyRoutes);
+app.use("/api/v1/search", searchRoutes);
+app.use("/api/v1/calendar-sync", calendarFeedSettingsRoutes);
+app.use("/api/v1/calendar-feed", calendarFeedPublicRoutes);
 
 app.use((_req, _res, next) => {
   next(new NotFoundError("The requested endpoint or resource does not exist."));

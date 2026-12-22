@@ -48,7 +48,7 @@ export function StopwatchPanel() {
         <Button
           onClick={() => (isStopwatchRunning ? pauseStopwatch() : startStopwatch())}
           className={`px-8 py-3 rounded-full text-white text-xs font-bold shadow-md cursor-pointer transition active:scale-95 ${
-            isStopwatchRunning ? "bg-[#FF5C39] hover:bg-[#E04B2A]" : "bg-[#0052FF] hover:bg-[#0043D6]"
+            isStopwatchRunning ? "bg-[#FF5C39] hover:bg-[#E04B2A]" : "bg-primary hover:bg-primary-hover"
           }`}
         >
           {isStopwatchRunning ? "Pause" : hasTime ? "Resume" : "Start"}

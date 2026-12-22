@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useApp } from "@/lib/store";
+import { TimeBlockPlanner } from "./TimeBlockPlanner";
 import {
   Calendar as CalendarIcon,
   Plus,
@@ -14,6 +15,7 @@ import { formatDatePretty, getTodayDateString } from "@/lib/utils";
 import { CalendarEvent } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
+import { PageToolbar, ToolbarButton, TOOLBAR_CONTROL } from "@/components/layout/PageToolbar";
 import { CustomSelect } from "@/components/ui/select";
 import { CustomDatePicker } from "@/components/ui/date-picker";
 import { CustomTimePicker } from "@/components/ui/time-picker";
@@ -110,72 +112,38 @@ export function CalendarView() {
 
   return (
     <ModuleContainer>
-      {/* Top Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            Smart Calendar
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground">
-            Orchestrate your hours, meetings, and deep flow blocks in Day, Week,
-            or Month view
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {/* View Mode Switcher */}
-          <div className="flex p-1 ios-card rounded-2xl">
-            {(["month", "week", "day"] as const).map((mode) => (
-              <button
-                key={mode}
-                onClick={() => setViewMode(mode)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition cursor-pointer ${
-                  viewMode === mode
-                    ? "bg-[#0052FF] text-white shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
-
-          <Button
-            onClick={() => openAddEventForDate(getTodayDateString())}
-            className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl px-4 py-2 shadow-sm transition transform active:scale-95 cursor-pointer flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Event</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Month Navigator Bar */}
-      <div className="flex items-center justify-between p-4 rounded-3xl ios-card">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handlePrevMonth}
-            className="p-2 rounded-xl bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/80 cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <span className="text-base font-bold text-card-foreground px-2">
-            {monthName}
-          </span>
-          <button
-            onClick={handleNextMonth}
-            className="p-2 rounded-xl bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/80 cursor-pointer"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="hidden sm:flex items-center gap-3 text-[11px] font-semibold text-muted-foreground">
+      {/* Month stepper, colour key, view picker and add, all in one row */}
+      <PageToolbar
+        title="Calendar"
+        subtitle="Your days, events and time blocks."
+        left={
+          <>
+            <button
+              type="button"
+              onClick={handlePrevMonth}
+              aria-label="Previous month"
+              className="h-9 w-9 shrink-0 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="text-sm sm:text-base font-bold text-foreground sm:px-1 truncate">{monthName}</span>
+            <button
+              type="button"
+              onClick={handleNextMonth}
+              aria-label="Next month"
+              className="h-9 w-9 shrink-0 rounded-xl border border-border bg-card text-muted-foreground hover:text-foreground flex items-center justify-center cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </>
+        }
+      >
+        <div className="hidden xl:flex items-center gap-3 pr-2 text-[11px] font-semibold text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#8B5CF6]" /> Deep Work
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-[#0052FF]" /> Meeting
+            <span className="w-2 h-2 rounded-full bg-primary" /> Meeting
           </span>
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-[#EC4899]" /> Fitness
@@ -184,7 +152,18 @@ export function CalendarView() {
             <span className="w-2 h-2 rounded-full bg-[#22C55E]" /> Personal
           </span>
         </div>
-      </div>
+        <CustomSelect
+          className={`${TOOLBAR_CONTROL} w-[5.5rem] sm:w-28`}
+          value={viewMode}
+          onChange={(v) => setViewMode(v as typeof viewMode)}
+          options={[
+            { value: "month", label: "Month" },
+            { value: "week", label: "Week" },
+            { value: "day", label: "Day" },
+          ]}
+        />
+        <ToolbarButton icon={<Plus className="w-3.5 h-3.5" />} label="Add event" onClick={() => openAddEventForDate(getTodayDateString())} />
+      </PageToolbar>
 
       {/* MONTH VIEW GRID */}
       {viewMode === "month" && (
@@ -222,9 +201,9 @@ export function CalendarView() {
                   onClick={() => handleDayClick(dateStr)}
                   className={`min-h-[48px] sm:min-h-[90px] p-1 sm:p-2 rounded-xl sm:rounded-2xl border transition flex flex-col justify-between cursor-pointer group ${
                     isToday
-                      ? "border-[#0052FF] bg-[#0052FF]/10 shadow-sm"
+                      ? "border-primary bg-primary/10 shadow-sm"
                       : isSelected
-                        ? "border-[#0052FF]/60 bg-muted/70"
+                        ? "border-primary/60 bg-muted/70"
                         : "border-border bg-muted/40 hover:border-muted-foreground/40 hover:bg-muted/60"
                   }`}
                 >
@@ -232,8 +211,8 @@ export function CalendarView() {
                     <span
                       className={`text-[11px] sm:text-xs font-bold w-5 h-5 sm:w-6 sm:h-6 rounded-full flex items-center justify-center transition ${
                         isToday
-                          ? "bg-[#0052FF] text-white"
-                          : "text-card-foreground group-hover:text-[#0052FF]"
+                          ? "bg-primary text-white"
+                          : "text-card-foreground group-hover:text-primary"
                       }`}
                     >
                       {dayNum}
@@ -276,7 +255,7 @@ export function CalendarView() {
                         </div>
                       ))}
                       {dayEvents.length > 2 && (
-                        <span className="text-[9px] font-bold text-muted-foreground block group-hover:text-[#0052FF]">
+                        <span className="text-[9px] font-bold text-muted-foreground block group-hover:text-primary">
                           +{dayEvents.length - 2} more
                         </span>
                       )}
@@ -294,13 +273,13 @@ export function CalendarView() {
         <div className="p-4 sm:p-6 rounded-3xl ios-card space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-card-foreground flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#0052FF]" />
+              <Clock className="w-4 h-4 text-primary" />
               <span>Schedule for {formatDatePretty(selectedDayDate)}</span>
             </h3>
 
             <Button
               onClick={() => openAddEventForDate(selectedDayDate)}
-              className="bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-full px-3 py-1.5 shadow-sm transition flex items-center gap-1 cursor-pointer"
+              className="bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-full px-3 py-1.5 shadow-sm transition flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>
@@ -308,6 +287,8 @@ export function CalendarView() {
               </span>
             </Button>
           </div>
+
+          <TimeBlockPlanner date={selectedDayDate} events={selectedDayEvents} />
 
           <div className="space-y-3">
             {selectedDayEvents.length === 0 ? (
@@ -318,7 +299,7 @@ export function CalendarView() {
                 </p>
                 <button
                   onClick={() => openAddEventForDate(selectedDayDate)}
-                  className="mt-2 text-xs font-bold text-[#0052FF] hover:underline cursor-pointer"
+                  className="mt-2 text-xs font-bold text-primary hover:underline cursor-pointer"
                 >
                   + Add an event
                 </button>
@@ -373,7 +354,7 @@ export function CalendarView() {
           selectedDayEvents.length === 1 ? "event" : "events"
         } scheduled for this day.`}
         icon={<CalendarIcon className="w-4 h-4" />}
-        topAccentColor="#0052FF"
+        topAccentColor="var(--primary)"
         maxWidth="md"
       >
         <div className="space-y-3 pt-1">
@@ -425,7 +406,7 @@ export function CalendarView() {
           <div className="pt-3 border-t border-border/60">
             <Button
               onClick={() => openAddEventForDate(selectedDayDate)}
-              className="w-full bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl py-2.5 shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
+              className="w-full bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl py-2.5 shadow-sm transition flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Add Another Event on {selectedDayDate}</span>
@@ -441,7 +422,7 @@ export function CalendarView() {
         title={`Add Event · ${formatDatePretty(eventDate)}`}
         description="Schedule a calendar block, sync meeting, or deep work sprint."
         icon={<Plus className="w-4 h-4" />}
-        topAccentColor="#0052FF"
+        topAccentColor="var(--primary)"
         maxWidth="md"
       >
         <form onSubmit={handleCreateEvent} className="space-y-3.5 pt-1">
@@ -517,7 +498,7 @@ export function CalendarView() {
               placeholder="Notes, agenda, or location..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-muted/50 border border-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-[#0052FF] transition resize-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-muted/50 border border-border text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary transition resize-none"
             />
           </div>
 
@@ -531,7 +512,7 @@ export function CalendarView() {
             </button>
             <Button
               type="submit"
-              className="px-5 py-2 bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl cursor-pointer"
+              className="px-5 py-2 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl cursor-pointer"
             >
               Save Event
             </Button>

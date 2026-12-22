@@ -18,6 +18,8 @@ export const challenges = pgTable('challenges', {
   startDate: date('start_date').notNull(),
   endDate: date('end_date').notNull(), // last day, inclusive
   timezone: varchar('timezone', { length: 100 }).notNull().default('Asia/Kolkata'),
+  // 'public' (admin-made, anyone can join) or 'private' (a Pro user's challenge with invited friends).
+  visibility: varchar('visibility', { length: 10 }).notNull().default('public'),
   createdBy: integer('created_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()

@@ -30,7 +30,7 @@ export function GroupMembers({ group, live, myId, friendIds, onNudge, onRemove }
         const isMe = m.id === myId;
         return (
           <div key={m.id} className="flex items-center gap-3 py-1.5">
-            <UserAvatar name={displayName(m)} avatarUrl={m.avatar} size="sm" />
+            <UserAvatar name={displayName(m)} avatarUrl={m.avatar} size="sm" frame={m.avatarFrame} />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5">
                 {displayName(m)}

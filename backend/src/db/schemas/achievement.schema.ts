@@ -12,6 +12,8 @@ export const achievements = pgTable('achievements', {
   rule: varchar('rule', { length: 40 }).notNull(),
   threshold: integer('threshold').notNull(),
   xpReward: integer('xp_reward').notNull().default(0),
+  // 'common' | 'rare' | 'epic' | 'legendary': how special the badge looks.
+  rarity: varchar('rarity', { length: 12 }).notNull().default('common'),
   isActive: boolean('is_active').notNull().default(true),
   orderIndex: integer('order_index').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

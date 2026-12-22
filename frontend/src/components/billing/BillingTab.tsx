@@ -7,6 +7,8 @@ import { formatRupees } from "@/lib/plans";
 import { formatDatePretty } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
+import { AiCreditsCard } from "./AiCreditsCard";
+import { DataExportCard } from "./DataExportCard";
 
 const day = (iso: string) => formatDatePretty(iso.slice(0, 10));
 
@@ -41,7 +43,7 @@ export function BillingTab() {
         <div className="flex items-center gap-2">
           <Crown className={`w-4 h-4 ${isPro ? "text-primary" : "text-muted-foreground"}`} />
           <p className="text-sm font-bold text-foreground">
-            {isPro ? (billing.planId === "pro_monthly" ? "Monk Pro · monthly" : "Monk Pro · yearly") : "Free plan"}
+            {!isPro ? "Free plan" : billing.planId === "pro_monthly" ? "Monk Pro · monthly" : billing.planId === "pro_yearly" ? "Monk Pro · yearly" : "Monk Pro"}
           </p>
         </div>
         {isPro && billing.periodEnd && (
@@ -57,7 +59,7 @@ export function BillingTab() {
 
         <div className="pt-1">
           {!isPro || billing.cancelAtPeriodEnd ? (
-            <Button type="button" onClick={openUpgrade}>
+            <Button type="button" onClick={() => openUpgrade()}>
               {isPro ? "Renew Pro" : "Upgrade to Pro"}
             </Button>
           ) : (
@@ -69,6 +71,10 @@ export function BillingTab() {
           )}
         </div>
       </div>
+
+      <AiCreditsCard />
+
+      <DataExportCard />
 
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Payments</p>

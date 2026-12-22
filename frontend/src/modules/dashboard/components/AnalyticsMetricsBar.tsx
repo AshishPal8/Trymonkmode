@@ -42,7 +42,7 @@ export function AnalyticsMetricsBar({
     taskCompletionRate >= 50
       ? "text-emerald-500"
       : taskCompletionRate > 0
-        ? "text-[#0052FF]"
+        ? "text-primary"
         : "text-muted-foreground";
 
   const hours = Math.floor(todayFocusMinutes / 60);
@@ -56,12 +56,12 @@ export function AnalyticsMetricsBar({
           <span className="text-[11px] font-bold uppercase tracking-wider">
             Today&apos;s Focus
           </span>
-          <Clock className="w-4 h-4 text-[#0052FF]" />
+          <Clock className="w-4 h-4 text-primary" />
         </div>
         <div className="text-2xl sm:text-3xl font-bold text-card-foreground font-mono">
           {hours}h {mins}m
         </div>
-        <span className="text-[11px] font-semibold text-[#0052FF] flex items-center gap-0.5 mt-1">
+        <span className="text-[11px] font-semibold text-primary flex items-center gap-0.5 mt-1">
           <ArrowUpRight className="w-3.5 h-3.5" /> {weekFocusHours}h this week
         </span>
       </div>
@@ -97,7 +97,7 @@ export function AnalyticsMetricsBar({
           <span className="text-[11px] font-bold uppercase tracking-wider">
             Level {user.level || 1}
           </span>
-          <Award className="w-4 h-4 text-[#0052FF]" />
+          <Award className="w-4 h-4 text-primary" />
         </div>
         <div className="text-2xl sm:text-3xl font-bold text-card-foreground font-mono">
           {user.xp || 0}{" "}
@@ -107,7 +107,7 @@ export function AnalyticsMetricsBar({
         </div>
         <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden mt-2">
           <div
-            className="h-full bg-[#0052FF] rounded-full transition-all duration-500"
+            className="h-full bg-primary rounded-full transition-all duration-500"
             style={{ width: `${xpPercent}%` }}
           />
         </div>

@@ -18,7 +18,7 @@ const BILLING_OPTIONS = [
 
 /** Our own upgrade screen. Only the payment step itself is Razorpay's window. */
 export function UpgradeModal() {
-  const { isUpgradeOpen, step, config, closeUpgrade, upgrade } = useBillingStore();
+  const { isUpgradeOpen, upgradeReason, step, config, closeUpgrade, upgrade } = useBillingStore();
   const [planId, setPlanId] = useState<PaidPlanId>("pro_yearly");
   if (!isUpgradeOpen) return null;
 
@@ -41,6 +41,9 @@ export function UpgradeModal() {
         </div>
       ) : (
         <div className="space-y-5 pt-1">
+          {upgradeReason && (
+            <p className="text-sm text-foreground rounded-xl border border-primary/30 bg-primary/5 px-3 py-2">{upgradeReason}</p>
+          )}
           <SegmentedTabs value={planId} onChange={setPlanId} options={BILLING_OPTIONS} className="w-full" />
 
           <div>

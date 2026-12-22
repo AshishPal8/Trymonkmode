@@ -8,6 +8,7 @@ import { asyncHandler, currentUserId } from "../../utils/http.js";
 import { createFocusSessionSchema, listFocusSessionsSchema } from "./focus.schema.js";
 import { createFocusSessionService, listFocusSessionsService } from "./focus.service.js";
 import { clearPresenceService, setPresenceService } from "../groups/together.service.js";
+import { focusReportService } from "./focus.service.js";
 
 const router = Router();
 router.use(authenticate);
@@ -17,7 +18,7 @@ router.get(
   validate({ query: listFocusSessionsSchema }),
   asyncHandler(async (req, res) => {
     const { days } = req.query as { days?: number };
-    const data = await listFocusSessionsService(currentUserId(req), days);
+    const data = await listFocusSessionsService(currentUserId(req), days, req.user!.planTier);
     sendResponse({ res, message: "Focus sessions retrieved.", data });
   }),
 );
@@ -28,6 +29,16 @@ router.post(
   asyncHandler(async (req, res) => {
     const data = await createFocusSessionService(currentUserId(req), req.body);
     sendResponse({ res, statusCode: HttpStatus.CREATED, message: "Focus session saved.", data });
+  }),
+);
+
+/** Weekly focus report (Pro). ?weeksAgo=0 is this week. */
+router.get(
+  "/report",
+  validate({ query: z.object({ weeksAgo: z.coerce.number().int().min(0).max(52).default(0) }) }),
+  asyncHandler(async (req, res) => {
+    const data = await focusReportService(currentUserId(req), req.user!.planTier, Number(req.query.weeksAgo ?? 0), req.headers["x-timezone"] as string | undefined);
+    sendResponse({ res, message: "Focus report.", data });
   }),
 );
 

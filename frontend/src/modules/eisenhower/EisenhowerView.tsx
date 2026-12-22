@@ -13,10 +13,14 @@ import { TaskItem } from '@/lib/types';
 import { getTodayDateString } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ModuleContainer } from '@/components/layout/ModuleContainer';
+import { PageToolbar, ToolbarButton } from '@/components/layout/PageToolbar';
 import { Modal } from '@/components/ui/modal';
 import { Input } from '@/components/ui/input';
+import { MatrixSortModal } from '@/components/ai/TaskAiModals';
+import { Sparkles } from 'lucide-react';
 
 export function EisenhowerView() {
+  const [isSortOpen, setIsSortOpen] = useState(false);
   const { tasks, toggleTask, updateTaskQuadrant, addTask } = useApp();
 
   const [activeModalQuadrant, setActiveModalQuadrant] = useState<TaskItem['quadrant'] | null>(null);
@@ -44,7 +48,7 @@ export function EisenhowerView() {
       action: '🎯 SCHEDULE',
       icon: Calendar,
       badge: 'Growth & Strategy',
-      tagColor: 'text-[#0052FF] bg-[#0052FF]/10 border-[#0052FF]/20'
+      tagColor: 'text-primary bg-primary/10 border-primary/20'
     },
     {
       id: 'urgent-notImportant',
@@ -83,17 +87,16 @@ export function EisenhowerView() {
     setActiveModalQuadrant(null);
   };
 
+  const openCount = tasks.filter((t) => !t.completed).length;
+
   return (
     <ModuleContainer>
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-foreground tracking-tight">
-          Priority Matrix
-        </h1>
-        <p className="text-xs sm:text-sm text-muted-foreground">
-          Categorize tasks by Urgency and Importance to eliminate cognitive overload
-        </p>
-      </div>
+      <PageToolbar
+        title="Priority matrix"
+        subtitle="Sort tasks by urgent and important." left={<span className="text-xs font-medium text-muted-foreground">{openCount} open {openCount === 1 ? 'task' : 'tasks'}</span>}>
+        <ToolbarButton variant="outline" icon={<Sparkles className="w-3.5 h-3.5 text-primary" />} label="Sort with AI" onClick={() => setIsSortOpen(true)} />
+      </PageToolbar>
+      <MatrixSortModal isOpen={isSortOpen} onClose={() => setIsSortOpen(false)} />
 
       {/* 4-Quadrant 2x2 Grid (All clean OLED black variations in dark mode, pure white in light mode!) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -131,7 +134,7 @@ export function EisenhowerView() {
               {/* Task Cards in this Quadrant */}
               <div className="space-y-2 min-h-[140px]">
                 {quadrantTasks.length === 0 ? (
-                  <div className="flex items-center justify-center h-32 text-center text-xs text-muted-foreground">
+                  <div className="flex items-center justify-center h-14 sm:h-32 text-center text-xs text-muted-foreground">
                     No active tasks in this quadrant
                   </div>
                 ) : (
@@ -143,7 +146,7 @@ export function EisenhowerView() {
                       <div className="flex items-center gap-2.5 flex-1 overflow-hidden">
                         <button
                           onClick={() => toggleTask(task.id)}
-                          className="w-4 h-4 rounded-md border border-border hover:border-[#0052FF] flex items-center justify-center shrink-0 cursor-pointer"
+                          className="w-4 h-4 rounded-md border border-border hover:border-primary flex items-center justify-center shrink-0 cursor-pointer"
                         />
                         <span className="text-xs font-medium text-card-foreground truncate">
                           {task.title}
@@ -217,7 +220,7 @@ export function EisenhowerView() {
             </button>
             <Button
               type="submit"
-              className="px-5 py-2 bg-[#0052FF] hover:bg-[#0043D6] text-white text-xs font-semibold rounded-xl cursor-pointer"
+              className="px-5 py-2 bg-primary hover:bg-primary-hover text-white text-xs font-semibold rounded-xl cursor-pointer"
             >
               Add to Matrix
             </Button>

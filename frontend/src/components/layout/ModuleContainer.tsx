@@ -9,12 +9,12 @@ interface ModuleContainerProps {
 
 /**
  * Standardized High-Order Layout Wrapper for all 12 modules.
- * Tightly tuned for native mobile app feel (px-3 py-3.5 on mobile)
- * and spacious desktop layout (sm:px-6 lg:px-8 sm:py-6).
+ * Side and top padding come from <main>. Up to 1280px wide, so a wide screen
+ * (or a collapsed sidebar) gets used instead of leaving big empty margins.
  */
 export function ModuleContainer({ children, className = '' }: ModuleContainerProps) {
   return (
-    <div className={`w-full max-w-6xl mx-auto px-0 sm:px-6 lg:px-8 py-3.5 sm:py-6 space-y-3 sm:space-y-6 pb-24 sm:pb-28 lg:pb-12 animate-fadeIn transition-all ${className}`}>
+    <div className={`w-full max-w-7xl mx-auto px-0 sm:px-2 pt-0 space-y-3 sm:space-y-4 pb-24 sm:pb-28 lg:pb-12 animate-fadeIn transition-all ${className}`}>
       {children}
     </div>
   );

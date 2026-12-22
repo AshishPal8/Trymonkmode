@@ -204,7 +204,8 @@ export const useUIStore = create<UIStoreState>((set, get) => ({
       switch (moduleId) {
         case "pomodoro":
         case "stopwatch": {
-          const focusRes = await focusApi.getSessions(90).catch(() => null);
+          // Whole history; the server trims it to 30 days on the Free plan.
+          const focusRes = await focusApi.getSessions(3650).catch(() => null);
           if (Array.isArray(focusRes?.data?.data)) {
             useFocusStore.getState().setFocusSessions(
               focusRes.data.data.map((f: any) => ({
@@ -268,6 +269,8 @@ export const useUIStore = create<UIStoreState>((set, get) => ({
                   : getTodayDateString(),
                 goalId: t.goalId ? String(t.goalId) : null,
                 milestoneId: t.milestoneId ? String(t.milestoneId) : null,
+                recurrence: t.recurrence ?? null,
+                blockedBy: Array.isArray(t.blockedBy) ? t.blockedBy.map(String) : [],
               })),
             );
           }
@@ -281,16 +284,19 @@ export const useUIStore = create<UIStoreState>((set, get) => ({
               habitsRes.data.data.map((h: any) => ({
                 id: String(h.id),
                 title: h.title,
-                description: "",
-                timeFrom: "08:00",
-                timeTo: "08:45",
+                description: h.description || "",
+                // Keep the habit's real time and reminder: edits send these back.
+                timeFrom: h.timeFrom || "",
+                timeTo: h.timeTo || "",
+                reminderEnabled: !!h.reminderEnabled,
+                reminderTime: h.reminderTime || undefined,
                 priority: "high",
                 category: (h.category as any) || "Work",
-                icon: "Zap",
+                icon: h.icon || "Zap",
                 targetDays: h.targetDays || [0, 1, 2, 3, 4, 5, 6],
                 completedDates: h.completedDates || [],
                 streak: h.streak || 0,
-                color: "#0052FF",
+                color: h.color || "#3B82F6",
                 createdAt: h.createdAt
                   ? String(h.createdAt).slice(0, 10)
                   : getTodayDateString(),
@@ -388,6 +394,8 @@ export const useUIStore = create<UIStoreState>((set, get) => ({
                 category: (b.category as any) || "Articles",
                 type: "article",
                 notes: b.description || "",
+                image: b.image ?? null,
+                aiNotes: b.aiNotes ?? null,
                 tags: Array.isArray(b.tags) ? b.tags : [],
                 isFavorite: !!b.isPinned,
                 isRead: false,

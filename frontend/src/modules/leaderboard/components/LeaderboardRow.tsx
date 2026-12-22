@@ -28,7 +28,7 @@ export function LeaderboardRow({ entry, sort, isMe }: LeaderboardRowProps) {
       <span className="w-8 text-center text-sm font-bold font-mono text-muted-foreground shrink-0">
         {MEDALS[entry.rank] ?? `#${entry.rank}`}
       </span>
-      <UserAvatar name={name} avatarUrl={entry.user.avatar} size="sm" />
+      <UserAvatar name={name} avatarUrl={entry.user.avatar} size="sm" frame={entry.user.avatarFrame} />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-semibold text-foreground truncate">
           {name}

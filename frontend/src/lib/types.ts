@@ -51,6 +51,18 @@ export interface UserProfile {
   restDays?: number[];
   role?: "superadmin" | "admin" | "user";
   planTier?: "free" | "pro" | "ai_ultra" | "lifetime";
+  /** App accent colour ("cobalt" is the free default). */
+  accent?: import("./themes").AccentId;
+  /** Pro: ring around the avatar. */
+  avatarFrame?: string;
+  /** XP where the current level starts (for the progress bar). */
+  levelStartXp?: number;
+  /** Pomodoro settings saved on the server. */
+  pomodoro?: { focus: number; shortBreak: number; longBreak: number; longBreakEvery: number };
+  /** Pro: weekly focus target in minutes (null = none). */
+  weeklyFocusGoalMinutes?: number | null;
+  /** Pro: secret token for the calendar feed link (null = off). */
+  calendarFeedToken?: string | null;
   level: number;
   xp: number;
   xpToNextLevel: number;
@@ -86,16 +98,28 @@ export interface TaskItem {
   createdAt: string;
   goalId?: string | null;
   milestoneId?: string | null;
+  /** Repeat rule; null/undefined = one-off. */
+  recurrence?: TaskRecurrence | null;
+  /** Ids of tasks that must be finished first (Pro). */
+  blockedBy?: string[];
+}
+
+export interface TaskRecurrence {
+  freq: "daily" | "weekdays" | "weekly" | "monthly";
+  /** weekly: days of the week (0 = Sunday). */
+  days?: number[];
 }
 
 export interface HabitItem {
   id: string;
   title: string;
   description?: string;
-  timeFrom: string;
-  timeTo: string;
+  /** Old habits may have a time; new ones don't ask for it. */
+  timeFrom?: string;
+  timeTo?: string;
   priority: "high" | "medium" | "low";
-  category: "Health" | "Fitness" | "Work" | "Mindset" | "Learning";
+  category: string;
+  /** The habit's colour (#RRGGBB), picked by the user. */
   color: string;
   icon: string;
   targetDays: number[];
@@ -187,6 +211,8 @@ export interface GoalItem {
   deadline?: string | null;
   color: string;
   icon: string;
+  /** Shown on the dashboard; one goal at most. */
+  isPinned: boolean;
   // Computed by the server
   progress: number; // 0-100
   focusMinutes: number;
@@ -214,6 +240,7 @@ export interface GoalInput {
   deadline?: string | null;
   color?: string;
   icon?: string;
+  isPinned?: boolean;
   milestones?: { title: string; dueDate?: string | null }[];
 }
 
@@ -232,6 +259,10 @@ export interface BookmarkItem {
   type: "repo" | "book" | "article" | "video" | "tool" | "link";
   tags: string[];
   notes?: string;
+  /** Preview picture for the link (YouTube thumbnail or the page's og:image). */
+  image?: string | null;
+  /** AI study notes for the link (Pro). */
+  aiNotes?: ResourceAiNotes | null;
   isFavorite: boolean;
   isRead: boolean;
   createdAt: string;
@@ -248,17 +279,21 @@ export interface TransactionItem {
     | "Rent"
     | "Health"
     | "Shopping"
+    | "Other"
     | "General";
   amount: number;
   type: "expense" | "income";
   date: string;
   time: string;
+  /** UPI, Online, Cash and Credit Card are offered; the rest are from older entries. */
   paymentMethod:
-    | "Apple Pay"
+    | "UPI"
+    | "Online"
+    | "Cash"
     | "Credit Card"
+    | "Apple Pay"
     | "PayPal"
-    | "Bank Transfer"
-    | "Cash";
+    | "Bank Transfer";
   note?: string;
 }
 
@@ -365,6 +400,8 @@ export interface PublicUser {
   name: string;
   username: string | null;
   avatar: string | null;
+  /** Pro cosmetic ring around the avatar. */
+  avatarFrame?: string;
 }
 
 /** Null when the friend keeps their stats private. */
@@ -464,6 +501,9 @@ export interface ChallengeRankRow {
 
 export interface ChallengeDetail extends Challenge {
   isMember: boolean;
+  /** A Pro user's challenge with invited friends (not listed publicly). */
+  isPrivate?: boolean;
+  isOwner?: boolean;
   canCheckIn: boolean;
   leaderboard: ChallengeRankRow[];
   me: ChallengeRankRow | null;
@@ -500,6 +540,8 @@ export interface AchievementDefinition {
   xpReward: number;
   isActive: boolean;
   orderIndex: number;
+  /** How special the badge is (affects how it looks). */
+  rarity?: "common" | "rare" | "epic" | "legendary";
 }
 
 export interface MyAchievement extends AchievementDefinition {
@@ -610,4 +652,399 @@ export interface CheckoutSession {
   planId: PaidPlanId;
   name: string;
   amount: number;
+}
+
+// ─── AI ──────────────────────────────────────────────────────────────────────
+
+export type AiFeatureKey =
+  | "task_breakdown"
+  | "daily_planner"
+  | "goal_roadmap"
+  | "weekly_report"
+  | "daily_briefing"
+  | "habit_coach"
+  | "habit_chat"
+  | "finance_chat"
+  | "resources_chat"
+  | "journal_companion"
+  | "finance_summary"
+  | "task_reschedule"
+  | "matrix_sort"
+  | "note_assist"
+  | "resource_summary"
+  | "resources_organize"
+  | "admin_test";
+
+export interface AiCreditBalance {
+  allowance: number;
+  used: number;
+  remaining: number;
+  /** Free users: one-time trial credits. */
+  isTrial: boolean;
+  resetsAt: string | null;
+}
+
+export interface MyAi {
+  available: boolean;
+  credits: AiCreditBalance;
+  features: { key: AiFeatureKey; label: string; credits: number; enabled: boolean }[];
+  maxInputChars: number;
+  consent: { journal: boolean; finance: boolean };
+}
+
+export interface AiConfig {
+  enabled: boolean;
+  models: { fast: string; smart: string; fallback: string };
+  credits: { freeTrial: number; proMonthly: number };
+  costs: Record<AiFeatureKey, number>;
+  disabledFeatures: AiFeatureKey[];
+  maxInputChars: number;
+  pricing: { usdPerMillionInput: number; usdPerMillionOutput: number; inrPerUsd: number };
+}
+
+export interface AiUsageTotals {
+  calls: number;
+  failed: number;
+  credits: number;
+  inputTokens: number;
+  outputTokens: number;
+  costMicroUsd: number;
+  costInr: number;
+}
+
+export interface AiStats {
+  month: string;
+  configured: boolean;
+  enabled: boolean;
+  totals: AiUsageTotals & { users: number; avgLatencyMs: number };
+  paidUsers: number;
+  creditsIssued: number;
+  byFeature: (AiUsageTotals & { feature: AiFeatureKey; label: string; avgLatencyMs: number })[];
+  byDay: (AiUsageTotals & { day: string })[];
+  byModel: (AiUsageTotals & { model: string })[];
+}
+
+export interface AiUserUsage extends AiUsageTotals {
+  userId: number;
+  name: string;
+  email: string;
+  planTier: string;
+  lastUsedAt: string;
+}
+
+export interface AiUserDetail {
+  user: { id: number; name: string; email: string; planTier: string };
+  balance: AiCreditBalance;
+  recent: {
+    id: number;
+    feature: AiFeatureKey;
+    model: string;
+    status: "pending" | "success" | "failed";
+    credits: number;
+    inputTokens: number;
+    outputTokens: number;
+    latencyMs: number;
+    error: string | null;
+    createdAt: string;
+  }[];
+  grants: { id: number; credits: number; reason: string; createdAt: string }[];
+}
+
+export interface AiBreakdown {
+  steps: { title: string; minutes: number }[];
+  tip: string;
+  creditsUsed: number;
+  credits: AiCreditBalance;
+}
+
+export type PlanBlockType = "new_task" | "existing_task" | "break" | "commitment";
+
+export interface PlanBlock {
+  title: string;
+  start: string;
+  end: string;
+  type: PlanBlockType;
+  existingTaskId: number | null;
+  existingTaskTitle: string | null;
+  priority: PriorityLevel;
+}
+
+export interface DayPlan {
+  date: string;
+  summary: string;
+  blocks: PlanBlock[];
+  notScheduled: { title: string; reason: string }[];
+  busy: { title: string; start: string; end: string }[];
+  creditsUsed: number;
+  credits: AiCreditBalance;
+}
+
+export type RoadmapTaskKind = "learn" | "practice" | "revision" | "checkpoint" | "final";
+
+export interface GoalRoadmap {
+  title: string;
+  why: string;
+  category: string;
+  startDate: string;
+  deadline: string;
+  milestones: {
+    title: string;
+    dueDate: string;
+    tasks: { title: string; dueDate: string; minutes: number; kind: RoadmapTaskKind; priority: PriorityLevel }[];
+  }[];
+  resources: { name: string; type: string }[];
+  creditsUsed: number;
+  credits: AiCreditBalance;
+}
+
+export interface WeeklyStats {
+  from: string;
+  to: string;
+  streak: number;
+  tasks: {
+    planned: number;
+    plannedDone: number;
+    completionRate: number | null;
+    doneThisWeek: number;
+    donePrevWeek: number;
+    overdueOpen: number;
+    p1Planned: number;
+    p1Done: number;
+    oldestOverdue: string[];
+  };
+  focus: { minutes: number; prevMinutes: number; sessions: number; bestTime: string | null };
+  days: { bestDay: string | null; quietDays: string[] };
+  habits: { rate: number | null; prevRate: number | null; list: { title: string; due: number; done: number; rate: number | null }[] };
+  goals: { title: string; deadline: string | null; tasksDoneThisWeek: number; tasksLeft: number; progress: number | null }[];
+}
+
+export interface WeeklyReport {
+  headline: string;
+  summary: string;
+  wins: string[];
+  watchOuts: string[];
+  suggestions: { title: string; why: string }[];
+}
+
+export interface WeeklyReportData {
+  stats: WeeklyStats;
+  report: WeeklyReport | null;
+  generatedAt: string | null;
+  credits?: AiCreditBalance;
+}
+
+export interface DailyBriefing {
+  date: string;
+  hour: number;
+  priorities: { id: number; title: string; priority: PriorityLevel; dueTime: string | null; overdue: boolean }[];
+  openCount: number;
+  overdueCount: number;
+  events: { title: string; start: string; end: string }[];
+  habits: { due: number; done: number; pending: string[] };
+  bestTime: string | null;
+  tip: string | null;
+  tipLocked: boolean;
+}
+
+export type HabitCoachChange =
+  | { type: "none"; reason: string }
+  | { type: "make_smaller"; newTitle: string; reason: string }
+  | { type: "change_days"; newDays: number[]; reason: string }
+  | { type: "change_time"; newTime: string; reason: string }
+  | { type: "add_reminder"; newTime: string; reason: string };
+
+export interface HabitCoachStat {
+  id: number;
+  title: string;
+  ageDays: number;
+  ratePct: number | null;
+  last14Pct: number | null;
+  previous14Pct: number | null;
+  weekdayPct: number | null;
+  weekendPct: number | null;
+  currentStreak: number;
+}
+
+export interface HabitCoachData {
+  stats: { today: string; habits: HabitCoachStat[]; overall: { ratePct: number | null; morningPct: number | null; eveningPct: number | null } };
+  coach: {
+    summary: string;
+    patterns: string[];
+    habits: { habitId: number; verdict: "strong" | "steady" | "struggling" | "new"; insight: string; change: HabitCoachChange }[];
+  } | null;
+  credits?: AiCreditBalance;
+}
+
+export interface JournalInsight {
+  summary: string;
+  themes: { name: string; detail: string }[];
+  moodNote: string;
+  questions: string[];
+  nextAction: { title: string; why: string };
+  supportNote: string | null;
+}
+
+export interface JournalCompanionData {
+  consent: boolean;
+  range: 7 | 30;
+  stats: { entries: number; avgRating: number | null; firstHalfAvg: number | null; secondHalfAvg: number | null; moods: { mood: string; count: number }[] };
+  insight: JournalInsight | null;
+  credits?: AiCreditBalance;
+}
+
+export interface FinanceMonthNumbers {
+  month: string;
+  isCurrentMonth: boolean;
+  daysCounted: number;
+  transactions: number;
+  income: number;
+  expense: number;
+  net: number;
+  savingsRatePct: number | null;
+  lastMonth: { month: string; income: number; expense: number };
+  dailyAvgSpend: number;
+  weekendShareOfEverydaySpendPct: number | null;
+  categories: { category: string; amount: number; pct: number | null; lastMonth: number }[];
+  repeating: { title: string; count: number; total: number }[];
+}
+
+export interface FinanceSummaryData {
+  consent: boolean;
+  numbers: FinanceMonthNumbers;
+  summary: { headline: string; summary: string; observations: string[]; ideas: { title: string; why: string }[] } | null;
+  credits?: AiCreditBalance;
+}
+
+export interface InsightsMonth {
+  month: string;
+  focusMinutes: number;
+  sessions: number;
+  tasksDone: number;
+  habitChecks: number;
+  journalEntries: number;
+}
+
+export type Insights =
+  | { locked: true }
+  | {
+      locked: false;
+      months: InsightsMonth[];
+      thisMonth: InsightsMonth;
+      lastMonth: InsightsMonth;
+      bestMonth: { month: string; focusMinutes: number } | null;
+      byTag: { tag: string; minutes: number; pct: number }[];
+      byWeekday: { day: string; minutes: number }[];
+      byHour: { hour: number; minutes: number }[];
+      allTime: { focusMinutes: number; sessions: number; since: string | null };
+    };
+
+export interface RescheduleProposal {
+  today: string;
+  days: string[];
+  capacity: number;
+  summary: string;
+  moves: { taskId: number; title: string; priority: PriorityLevel; wasDue: string; action: "move" | "drop"; newDate: string | null; reason: string }[];
+  credits: AiCreditBalance;
+}
+
+export type Quadrant = TaskItem["quadrant"];
+
+export interface MatrixProposal {
+  checked: number;
+  changes: { taskId: number; title: string; from: { quadrant: Quadrant; priority: PriorityLevel }; to: { quadrant: Quadrant; priority: PriorityLevel }; reason: string }[];
+  tip: string;
+  credits: AiCreditBalance;
+}
+
+export interface NoteAssist {
+  summary: string;
+  keyPoints: string[];
+  actionItems: string[];
+  tags: string[];
+  credits: AiCreditBalance;
+}
+
+export interface ResourceAiNotes {
+  summary: string;
+  keyPoints: string[];
+  learningNotes: string[];
+  readTimeMinutes: number | null;
+  generatedAt: string;
+  readTheLink: boolean;
+}
+
+export interface OrganizeProposal {
+  checked: number;
+  changes: { id: number; title: string; from: { category: string; tags: string[] }; to: { category: string; tags: string[] } }[];
+  credits: AiCreditBalance;
+}
+
+export interface TemplateItem {
+  title: string;
+  priority: PriorityLevel;
+  dayOffset: number;
+  dueTime?: string;
+  subtasks: string[];
+}
+
+export interface TaskTemplate {
+  id: number;
+  name: string;
+  emoji: string;
+  items: TemplateItem[];
+  timesUsed: number;
+}
+
+export interface MoneyPlan {
+  locked: false;
+  month: string;
+  dayOfMonth: number;
+  daysInMonth: number;
+  budgets: { category: string; monthlyLimit: number; spent: number; left: number; pct: number; projected: number; status: "ok" | "at_risk" | "over" }[];
+  savings: { id: number; name: string; emoji: string; target: number; saved: number; pct: number; deadline: string | null; perMonthNeeded: number | null }[];
+  categories: string[];
+}
+
+export interface RecurringMoney {
+  locked: false;
+  items: { id: number; title: string; amount: number; type: "expense" | "income"; category: string; dayOfMonth: number; active: boolean; lastPostedMonth: string | null }[];
+  monthlyOut: number;
+  monthlyIn: number;
+}
+
+export interface SpendingReport {
+  locked: false;
+  months: { month: string; expense: number; income: number; byCategory: { category: string; amount: number }[] }[];
+  avgMonthlySpend: number | null;
+}
+
+export interface FocusReport {
+  locked: false;
+  weekStart: string;
+  weekEnd: string;
+  isThisWeek: boolean;
+  totalMinutes: number;
+  prevTotalMinutes: number;
+  sessions: number;
+  prevSessions: number;
+  avgSessionMinutes: number;
+  longestSessionMinutes: number;
+  completionPct: number | null;
+  distractions: { sessionsWithNotes: number; notes: number; pctOfSessions: number };
+  focusDays: number;
+  bestHour: number | null;
+  byTag: { tag: string; minutes: number; pct: number }[];
+  days: { date: string; day: string; minutes: number; sessions: number }[];
+}
+
+export interface LevelJourney {
+  locked: false;
+  months: { month: string; xp: number; activeDays: number; levelAtEnd: number }[];
+  totalXp: number;
+  level: number;
+  levelStartXp: number;
+  nextLevelXp: number;
+  bestMonth: { month: string; xp: number } | null;
+  consistencyThisMonthPct: number;
+  levelsGainedThisYear: number;
 }

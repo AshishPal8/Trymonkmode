@@ -16,7 +16,7 @@ export function PeakPerformanceCard() {
   return (
     <div className="p-5 sm:p-7 rounded-2xl sm:rounded-3xl ios-card text-card-foreground shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
       <div className="space-y-2 max-w-xl">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0052FF]/10 text-[#0052FF] text-xs font-bold">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold">
           <Sparkles className="w-3.5 h-3.5" />
           <span>Optimal Biological Window</span>
         </div>

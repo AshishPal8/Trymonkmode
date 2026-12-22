@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RULE_KEYS } from "./achievement.rules.js";
+import { RARITIES, RULE_KEYS } from "./achievement.rules.js";
 
 export const achievementSchema = z.object({
   key: z.string().trim().regex(/^[a-z0-9_]{2,60}$/, "Use a–z, 0–9 and _"),
@@ -9,6 +9,7 @@ export const achievementSchema = z.object({
   rule: z.enum(RULE_KEYS),
   threshold: z.number().int().min(1).max(100_000),
   xpReward: z.number().int().min(0).max(5000).default(0),
+  rarity: z.enum(RARITIES).default("common"),
   isActive: z.boolean().default(true),
   orderIndex: z.number().int().min(0).max(1000).default(0),
 });

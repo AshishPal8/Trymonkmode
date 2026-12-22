@@ -5,7 +5,6 @@ import {
   Sparkles,
   Shuffle,
   ShieldCheck,
-  Trophy,
   ArrowRight,
 } from "lucide-react";
 import { TaskItem, HabitItem, ActiveModuleId } from "@/lib/types";
@@ -82,9 +81,6 @@ export function DashboardEngagementWidgets({
   const completedTodayTasks = todayTasks.filter((t) => t.completed).length;
   const taskRatio = todayTasks.length > 0 ? completedTodayTasks / todayTasks.length : null;
 
-  const completedTodayHabits = habits.filter((h) =>
-    h.completedDates.includes(todayStr),
-  ).length;
   // Only habits planned for today count.
   const todayDow = new Date(`${todayStr}T12:00:00`).getDay();
   const habitsDueToday = habits.filter((h) => (h.targetDays || [0, 1, 2, 3, 4, 5, 6]).includes(todayDow));
@@ -118,8 +114,8 @@ export function DashboardEngagementWidgets({
     if (score >= 60)
       return {
         label: "High Momentum",
-        color: "text-[#0052FF]",
-        bg: "bg-[#0052FF]/10",
+        color: "text-primary",
+        bg: "bg-primary/10",
       };
     if (score >= 35)
       return {
@@ -136,42 +132,12 @@ export function DashboardEngagementWidgets({
 
   const tier = getScoreTier(harmonyScore);
 
-  // Dynamic Micro-Quests
-  const quests = [
-    {
-      id: "q1",
-      title: "Complete 1 Focus Sprint (25m+)",
-      xp: 30,
-      completed: todayFocusMinutes >= 25,
-      progress: `${Math.min(todayFocusMinutes, 25)}/25m`,
-      action: () => onNavigate("pomodoro"),
-    },
-    {
-      id: "q2",
-      title: "Execute 2 Scheduled Tasks",
-      xp: 25,
-      completed: completedTodayTasks >= 2,
-      progress: `${Math.min(completedTodayTasks, 2)}/2`,
-      action: () => onNavigate("tasks"),
-    },
-    {
-      id: "q3",
-      title: "Lock In 2 Daily Habits",
-      xp: 25,
-      completed: completedTodayHabits >= 2,
-      progress: `${Math.min(completedTodayHabits, 2)}/2`,
-      action: () => onNavigate("habits"),
-    },
-  ];
-
-  const completedQuestsCount = quests.filter((q) => q.completed).length;
-
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       {/* 1. Stoic Quote Widget */}
       <div className="p-5 rounded-2xl ios-card flex flex-col justify-between space-y-3 relative overflow-hidden group">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-[#0052FF] bg-[#0052FF]/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-full flex items-center gap-1">
             <Sparkles className="w-3 h-3" />
             <span>{currentQuote.tag}</span>
           </span>
@@ -202,7 +168,7 @@ export function DashboardEngagementWidgets({
       <div className="p-5 rounded-2xl ios-card flex flex-col justify-between space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl bg-[#0052FF]/10 text-[#0052FF] flex items-center justify-center">
+            <div className="w-7 h-7 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
@@ -229,7 +195,7 @@ export function DashboardEngagementWidgets({
           <div className="w-full h-2.5 bg-muted rounded-full overflow-hidden flex">
             {[
               { ratio: taskRatio, weight: 0.35, color: "bg-emerald-500", title: "Tasks" },
-              { ratio: habitRatio, weight: 0.4, color: "bg-[#0052FF]", title: "Habits" },
+              { ratio: habitRatio, weight: 0.4, color: "bg-primary", title: "Habits" },
               { ratio: focusRatio, weight: 0.25, color: "bg-amber-500", title: "Focus" },
             ].map((p) =>
               p.ratio === null ? null : (
@@ -258,64 +224,6 @@ export function DashboardEngagementWidgets({
         </button>
       </div>
 
-      {/* 3. Daily Micro-Quests */}
-      <div className="p-5 rounded-2xl ios-card flex flex-col justify-between space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-              <Trophy className="w-4 h-4" />
-            </div>
-            <div>
-              <h4 className="text-xs font-bold text-card-foreground">
-                Daily Micro-Quests
-              </h4>
-              <span className="text-[10px] text-muted-foreground">
-                {completedQuestsCount}/3 Completed Today
-              </span>
-            </div>
-          </div>
-
-          <span className="text-xs font-bold text-amber-500 font-mono">
-            +80 XP Max
-          </span>
-        </div>
-
-        <div className="space-y-1.5">
-          {quests.map((quest) => (
-            <div
-              key={quest.id}
-              onClick={quest.action}
-              className={`p-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
-                quest.completed
-                  ? "bg-emerald-500/5 border-emerald-500/20 text-muted-foreground"
-                  : "bg-muted/40 border-border hover:border-[#0052FF]/30 text-card-foreground"
-              }`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 text-[9px] font-bold ${
-                    quest.completed
-                      ? "bg-emerald-500 text-white"
-                      : "border border-muted-foreground text-muted-foreground"
-                  }`}
-                >
-                  {quest.completed ? "✓" : ""}
-                </span>
-                <span
-                  className={`truncate text-[11px] ${quest.completed ? "line-through text-muted-foreground" : "font-medium"}`}
-                >
-                  {quest.title}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0 font-mono text-[10px]">
-                <span className="text-muted-foreground">{quest.progress}</span>
-                <span className="text-amber-500 font-bold">+{quest.xp}XP</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

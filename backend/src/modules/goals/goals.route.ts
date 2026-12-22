@@ -18,7 +18,13 @@ import {
   createMilestoneSchema,
   updateMilestoneSchema,
   reorderMilestonesSchema,
+  createGoalWithPlanSchema,
 } from './goals.schema.js';
+import { asyncHandler, currentUserId } from '../../utils/http.js';
+import { sendResponse } from '../../utils/apiResponse.js';
+import { HttpStatus } from '../../utils/httpStatus.js';
+import { assertCanAdd } from '../billing/entitlements.js';
+import { createGoalWithPlanService } from './goals.service.js';
 
 const router = Router();
 
@@ -26,6 +32,15 @@ router.use(authenticate);
 
 router.get('/', getGoalsHandler);
 router.post('/', validate({ body: createGoalSchema }), createGoalHandler);
+router.post(
+  '/with-plan',
+  validate({ body: createGoalWithPlanSchema }),
+  asyncHandler(async (req, res) => {
+    await assertCanAdd(req.user!, 'activeGoals');
+    const data = await createGoalWithPlanService(currentUserId(req), req.body);
+    sendResponse({ res, statusCode: HttpStatus.CREATED, message: 'Goal created with its roadmap! 🎯', data });
+  }),
+);
 
 // Milestones (registered before '/:id' so the paths don't clash)
 router.patch('/milestones/:milestoneId', validate({ body: updateMilestoneSchema }), updateMilestoneHandler);

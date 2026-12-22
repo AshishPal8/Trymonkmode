@@ -30,6 +30,7 @@ export async function createHabitService(
       description: input.description,
       category: input.category,
       icon: input.icon || 'Zap',
+      ...(input.color ? { color: input.color } : {}),
       frequency: input.frequency || 'daily',
       timeFrom: input.timeFrom,
       timeTo: input.timeTo,

@@ -19,3 +19,7 @@ export * from "./schemas/challenge.schema.js";
 export * from "./schemas/achievement.schema.js";
 export * from "./schemas/group.schema.js";
 export * from "./schemas/billing.schema.js";
+export * from "./schemas/ai.schema.js";
+export * from "./schemas/templates.schema.js";
+export * from "./schemas/money.schema.js";
+export * from "./schemas/body.schema.js";
