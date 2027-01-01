@@ -65,7 +65,7 @@ export function DailyBriefingCard({ taskCount }: { taskCount: number }) {
       {nothing ? (
         <p className="text-xs text-muted-foreground">Nothing due today. Get ahead with Plan my day, or take a rest. 🌿</p>
       ) : (
-        <div className="grid md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {data.priorities.length > 0 && (
             <div className="space-y-1.5">
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Top priorities</p>
@@ -120,7 +120,7 @@ export function DailyBriefingCard({ taskCount }: { taskCount: number }) {
       ) : (
         data.tipLocked &&
         !nothing && (
-          <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-dashed border-border">
+          <div className="hidden lg:flex items-center justify-between gap-3 p-3 rounded-xl border border-dashed border-border">
             <p className="text-[11px] text-muted-foreground">Monk Pro adds a daily AI tip on what to do first, based on your tasks and focus habits.</p>
             <Button size="sm" variant="outline" onClick={() => openUpgrade()} className="shrink-0">
               <Crown /> Pro

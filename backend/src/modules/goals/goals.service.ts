@@ -3,7 +3,7 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
 import { db } from "../../config/db.js";
 import { goals, goalMilestones, tasks, focusSessions } from "../../db/schema.js";
 import { BadRequestError, NotFoundError } from "../../utils/errors.js";
-import { addXp, XP } from "../../utils/xp.js";
+import { addXp, creationsEarningXp, removeXp, XP } from "../../utils/xp.js";
 import type {
   CreateGoalWithPlanInput,
   CreateGoalInput,
@@ -202,7 +202,7 @@ export async function createGoalService(userId: number, input: CreateGoalInput) 
     );
   }
 
-  await addXp(userId, XP.goalCreated);
+  await addXp(userId, XP.goalCreated * (await creationsEarningXp("goals", userId, 1)));
   return getGoalDetailService(userId, goal.id);
 }
 
@@ -230,6 +230,10 @@ export async function updateGoalService(
   if (input.status === "done" && before.status !== "done") {
     await addXp(userId, XP.goalFinished);
     scheduleAchievementCheck(userId);
+  }
+  // Re-opening a finished goal takes that XP back, so it can't be farmed.
+  if (input.status !== undefined && input.status !== "done" && before.status === "done") {
+    await removeXp(userId, XP.goalFinished);
   }
   return getGoalDetailService(userId, goalId);
 }
@@ -278,6 +282,8 @@ export async function updateMilestoneService(userId: number, milestoneId: number
   if (input.completed === true && !before.completed) {
     xpGained = XP.milestoneDone;
     await addXp(userId, xpGained);
+  } else if (input.completed === false && before.completed) {
+    await removeXp(userId, XP.milestoneDone);
   }
   return { milestone: m, xpGained };
 }
@@ -381,6 +387,6 @@ export async function createGoalWithPlanService(userId: number, input: CreateGoa
     return goal.id;
   });
 
-  await addXp(userId, XP.goalCreated);
+  await addXp(userId, XP.goalCreated * (await creationsEarningXp("goals", userId, 1)));
   return getGoalDetailService(userId, goalId);
 }

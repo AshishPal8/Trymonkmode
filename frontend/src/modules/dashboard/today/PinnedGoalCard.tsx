@@ -1,9 +1,13 @@
 "use client";
 
 import React from "react";
-import { Check, Pin, Target } from "lucide-react";
+import { Pin, Target } from "lucide-react";
 import type { ActiveModuleId, GoalItem } from "@/lib/types";
 import { Bar, TodayCard } from "./TodayCard";
+import { useFlipList } from "@/hooks/useFlipList";
+import { CheckCircle } from "@/components/ui/check-circle";
+
+const SHOWN = 3;
 
 /** The pinned goal, or else the active goal due soonest. */
 export function pickDashboardGoal(goals: GoalItem[]): GoalItem | undefined {
@@ -23,6 +27,7 @@ export function PinnedGoalCard({
   onToggleMilestone: (goalId: string, milestoneId: string) => void;
   onOpen: (module: ActiveModuleId) => void;
 }) {
+  const listRef = useFlipList<HTMLUListElement>();
   if (!goal) {
     return (
       <TodayCard icon={<Target className="w-4 h-4" />} title="Goal">
@@ -33,7 +38,11 @@ export function PinnedGoalCard({
     );
   }
 
-  const steps = goal.milestones.filter((m) => !m.completed).slice(0, 3);
+  // Next steps first; finished ones stay below, ticked.
+  const steps = [
+    ...goal.milestones.filter((m) => !m.completed).slice(0, SHOWN),
+    ...goal.milestones.filter((m) => m.completed).slice(-SHOWN),
+  ];
   return (
     <TodayCard
       icon={goal.isPinned ? <Pin className="w-4 h-4" /> : <Target className="w-4 h-4" />}
@@ -45,18 +54,16 @@ export function PinnedGoalCard({
       </button>
       <Bar value={goal.progress} />
       {steps.length > 0 ? (
-        <ul className="space-y-0.5">
+        <ul ref={listRef} className="relative space-y-0.5">
           {steps.map((m) => (
-            <li key={m.id}>
+            <li key={m.id} data-flip={m.id}>
               <button
                 type="button"
                 onClick={() => onToggleMilestone(goal.id, m.id)}
                 className="w-full flex items-center gap-2.5 py-1 text-left cursor-pointer group"
               >
-                <span className="w-4 h-4 rounded-full border-2 border-muted-foreground/40 group-hover:border-primary flex items-center justify-center shrink-0">
-                  <Check className="w-2.5 h-2.5 opacity-0 group-hover:opacity-60" strokeWidth={3} />
-                </span>
-                <span className="text-xs text-card-foreground truncate">{m.title}</span>
+                <CheckCircle checked={m.completed} size="sm" />
+                <span className={`flex-1 min-w-0 text-xs truncate ${m.completed ? "line-through text-muted-foreground" : "text-card-foreground"}`}>{m.title}</span>
               </button>
             </li>
           ))}

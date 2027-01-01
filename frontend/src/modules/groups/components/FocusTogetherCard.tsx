@@ -22,6 +22,7 @@ interface FocusTogetherCardProps {
 /** Start a shared timer, or join the one running. Everyone finishes together. */
 export function FocusTogetherCard({ group, live, onChanged }: FocusTogetherCardProps) {
   const startRoomTimer = useFocusStore((s) => s.startRoomTimer);
+  const prepareRoom = useFocusStore((s) => s.prepareRoom);
   const setActiveModule = useUIStore((s) => s.setActiveModule);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -33,7 +34,13 @@ export function FocusTogetherCard({ group, live, onChanged }: FocusTogetherCardP
   };
   const iAmIn = inRoom.some((f) => f.userId === group.myId);
 
-  /** Runs start/join, then starts my timer to end with the room and opens the timer. */
+  /** Opens the timer set to this length; nothing starts (or pings) until they press Start. */
+  const prepare = (minutes: number) => {
+    prepareRoom({ groupId: group.id, groupName: group.name, minutes });
+    setActiveModule("pomodoro");
+  };
+
+  /** Joins the room, then starts my timer to end with the room and opens the timer. */
   const go = async (call: () => Promise<{ data: { data: { endsAt: string } } }>) => {
     setIsBusy(true);
     try {
@@ -78,14 +85,13 @@ export function FocusTogetherCard({ group, live, onChanged }: FocusTogetherCardP
         </div>
       ) : (
         <div className="space-y-2">
-          <p className="text-[11px] text-muted-foreground">Start a timer; everyone in the group gets a ping to join and finish with you.</p>
+          <p className="text-[11px] text-muted-foreground">Pick a length. When you press Start on the timer, everyone in the group is told to join.</p>
           <div className="flex gap-2">
             {LENGTHS.map((mins) => (
               <Button
                 key={mins}
                 variant="outline"
-                disabled={isBusy}
-                onClick={() => go(() => groupsApi.startRoom(group.id, mins))}
+                onClick={() => prepare(mins)}
                 className="flex-1"
               >
                 {mins} min

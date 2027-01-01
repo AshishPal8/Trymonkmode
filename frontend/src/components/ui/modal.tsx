@@ -59,7 +59,7 @@ export function Modal({
         {/* Modal box: solid card colour (white in light mode); scrolls with no visible bar */}
         <DialogPrimitive.Content
           className={cn(
-            "fixed inset-0 z-50 w-full h-[100dvh] overflow-y-auto rounded-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[94%] sm:h-auto sm:max-h-[90vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl bg-card no-scrollbar border border-black/[0.08] dark:border-white/[0.14] p-6 shadow-[0_25px_70px_rgba(0,0,0,0.45)] dark:shadow-[0_28px_80px_rgba(0,0,0,0.9),inset_0_1px_1px_0_rgba(255,255,255,0.2)] text-foreground outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+            "fixed inset-x-0 top-[var(--vvt,0px)] z-50 w-full h-[var(--vvh,100dvh)] overflow-y-auto overflow-x-hidden overscroll-contain rounded-none sm:inset-auto sm:top-1/2 sm:left-1/2 sm:w-[94%] sm:h-auto sm:max-h-[90vh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl bg-card no-scrollbar border border-black/[0.08] dark:border-white/[0.14] p-6 shadow-[0_25px_70px_rgba(0,0,0,0.45)] dark:shadow-[0_28px_80px_rgba(0,0,0,0.9),inset_0_1px_1px_0_rgba(255,255,255,0.2)] text-foreground outline-none duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
             maxWidthMap[maxWidth] || "sm:max-w-lg",
             className
           )}

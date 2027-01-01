@@ -298,8 +298,8 @@ export function QuickAddModal() {
         {activeTab === "event" && (
           <>
             <Input autoFocus type="text" required value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="e.g. Call with mentor" />
-            <div className="grid grid-cols-2 gap-3">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="min-w-0">
                 <label className={LABEL}>Date</label>
                 <CustomDatePicker value={eventDate} onChange={setEventDate} />
               </div>
@@ -327,9 +327,9 @@ export function QuickAddModal() {
               }}
             />
             <AmountInput key={txType} value={txAmount} onChange={setTxAmount} tone={txType} />
-            <div className="grid grid-cols-[1fr_auto] gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
               <Input type="text" required value={txTitle} onChange={(e) => setTxTitle(e.target.value)} placeholder={txType === "expense" ? "What for? e.g. Lunch" : "From? e.g. Salary"} />
-              <CustomDatePicker value={txDate} onChange={setTxDate} className="w-36" />
+              <CustomDatePicker value={txDate} onChange={setTxDate} className="sm:w-36" />
             </div>
             <div>
               <label className={LABEL}>Category</label>

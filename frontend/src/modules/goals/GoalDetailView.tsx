@@ -26,6 +26,8 @@ const STATUSES: { value: GoalStatus; label: string }[] = [
 
 // Shared height so inputs and buttons line up.
 const CONTROL = "h-9 rounded-xl";
+// Header buttons: just the icon on phones, icon and label from tablet up.
+const ICON_ON_PHONE = "w-9 px-0 sm:w-auto sm:px-3 text-xs gap-1.5";
 
 /** One goal, shown in place of the goal grid (no modal). */
 export function GoalDetailView({ goal, onBack, onEdit }: GoalDetailViewProps) {
@@ -108,7 +110,7 @@ export function GoalDetailView({ goal, onBack, onEdit }: GoalDetailViewProps) {
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+          className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground whitespace-nowrap cursor-pointer"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           All goals
@@ -119,22 +121,24 @@ export function GoalDetailView({ goal, onBack, onEdit }: GoalDetailViewProps) {
             variant="outline"
             onClick={() => updateGoal(goal.id, { isPinned: !goal.isPinned })}
             aria-pressed={goal.isPinned}
+            aria-label={goal.isPinned ? "Unpin from dashboard" : "Pin to dashboard"}
             title="Show this goal on the dashboard"
-            className={`${CONTROL} px-3 text-xs gap-1.5 ${goal.isPinned ? "text-primary border-primary/40" : ""}`}
+            className={`${CONTROL} ${ICON_ON_PHONE} ${goal.isPinned ? "text-primary border-primary/40" : ""}`}
           >
             {goal.isPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
-            {goal.isPinned ? "Unpin" : "Pin to dashboard"}
+            <span className="hidden sm:inline">{goal.isPinned ? "Unpin" : "Pin to dashboard"}</span>
           </Button>
-          <Button type="button" variant="outline" onClick={() => onEdit(goal)} className={`${CONTROL} px-3 text-xs gap-1.5`}>
-            <Edit2 className="w-3.5 h-3.5" /> Edit
+          <Button type="button" variant="outline" onClick={() => onEdit(goal)} aria-label="Edit goal" className={`${CONTROL} ${ICON_ON_PHONE}`}>
+            <Edit2 className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Edit</span>
           </Button>
           <Button
             type="button"
             variant="outline"
             onClick={handleDelete}
-            className={`${CONTROL} px-3 text-xs gap-1.5 text-rose-500 hover:text-rose-500 hover:bg-rose-500/10`}
+            aria-label="Delete goal"
+            className={`${CONTROL} ${ICON_ON_PHONE} text-rose-500 hover:text-rose-500 hover:bg-rose-500/10`}
           >
-            <Trash2 className="w-3.5 h-3.5" /> Delete
+            <Trash2 className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Delete</span>
           </Button>
         </div>
       </div>

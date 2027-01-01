@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
-import { PageHeading, ToolbarButton } from "@/components/layout/PageToolbar";
+import { PageHeading } from "@/components/layout/PageToolbar";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
 export const NOTE_COLORS = [
@@ -144,9 +144,9 @@ export function NotesView() {
             )}
           </div>
         )}
-        <div className="hidden sm:block ml-auto">
-          <ToolbarButton icon={<Plus className="w-3.5 h-3.5" />} label="New note" onClick={() => setEditing("new")} />
-        </div>
+        <Button type="button" onClick={() => setEditing("new")} className={`${CONTROL} ml-auto px-4 text-xs gap-1.5 shrink-0`}>
+          <Plus className="w-3.5 h-3.5" /> New note
+        </Button>
       </div>
 
       {notes.length === 0 ? (

@@ -255,7 +255,7 @@ export function UserProfileModal() {
       maxWidth="xl"
     >
       {/* Tab Navigation */}
-      <div className="pt-1 pb-2 border-b border-border/60 overflow-x-auto">
+      <div className="pt-1 pb-2 border-b border-border/60 overflow-x-auto no-scrollbar">
         <SegmentedTabs
           value={activeTab}
           onChange={setActiveTab}
@@ -272,13 +272,13 @@ export function UserProfileModal() {
       {/* Modal Body Form */}
       <form
         onSubmit={handleSave}
-        className="pt-4 overflow-y-auto space-y-4 max-h-[65vh] px-1.5 py-1"
+        className="pt-4 space-y-4 sm:overflow-y-auto sm:max-h-[65vh] sm:px-1.5 py-1"
       >
         {/* TAB 1: PROFILE DETAILS */}
         {activeTab === "profile" && (
           <div className="space-y-4">
             {/* User Identity Banner */}
-            <div className="p-4 rounded-2xl bg-muted/60 border border-border flex items-center justify-between gap-4">
+            <div className="p-4 rounded-2xl bg-muted/60 border border-border">
               <div className="flex items-center gap-3.5">
                 <UserAvatar
                   name={name || user.name || "Member"}
@@ -287,9 +287,9 @@ export function UserProfileModal() {
                   frame={user.avatarFrame}
                   className="border-2 border-primary shadow-sm shrink-0"
                 />
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-bold text-foreground">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h3 className="text-sm font-bold text-foreground break-words min-w-0">
                       {name}
                     </h3>
                     <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-blue-500/10 text-primary flex items-center gap-1">
@@ -298,11 +298,14 @@ export function UserProfileModal() {
                         {user.role === "superadmin" ? "Superadmin" : "User"}
                       </span>
                     </span>
+                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      {user.planTier === "lifetime" ? "Lifetime Access" : user.planTier}
+                    </span>
                   </div>
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {title}
                   </p>
-                  <div className="flex items-center gap-3 mt-1.5 text-[11px] text-muted-foreground font-mono">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5 text-[11px] text-muted-foreground [&>span]:whitespace-nowrap">
                     <span className="flex items-center gap-1 text-primary font-bold">
                       <Flame className="w-3 h-3 fill-current" />
                       <span>{user.streak}d streak</span>
@@ -313,14 +316,6 @@ export function UserProfileModal() {
                     </span>
                   </div>
                 </div>
-              </div>
-
-              <div className="text-right">
-                <span className="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono">
-                  {user.planTier === "lifetime"
-                    ? "Lifetime Access"
-                    : user.planTier}
-                </span>
               </div>
             </div>
 
@@ -357,12 +352,14 @@ export function UserProfileModal() {
                 Profile Avatar Photo
               </label>
               <div className="flex items-center gap-4">
-                <ImageUpload
-                  value={avatar}
-                  onChange={(url) => setAvatar(url)}
-                  folder="trymonkmode/avatars"
-                  aspectRatio="square"
-                />
+                <div className="shrink-0">
+                  <ImageUpload
+                    value={avatar}
+                    onChange={(url) => setAvatar(url)}
+                    folder="trymonkmode/avatars"
+                    aspectRatio="square"
+                  />
+                </div>
                 <div className="text-xs text-muted-foreground space-y-1">
                   <p className="font-semibold text-foreground">
                     Click to upload photo

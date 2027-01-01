@@ -1,10 +1,10 @@
 import { isPaidTier } from "../billing/billing.plans.js";
 import { loadUserTimezone } from "../ai/stats.js";
 import { addDays, dayInTimezone, weekStartOf } from "../../utils/date.js";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, lt, sql } from "drizzle-orm";
 import { db } from "../../config/db.js";
 import { focusPresence, focusSessions, tasks } from "../../db/schema.js";
-import { BadRequestError } from "../../utils/errors.js";
+import { BadRequestError, ConflictError } from "../../utils/errors.js";
 import type { CreateFocusSessionInput } from "./focus.schema.js";
 import { goalIdOfTask } from "../goals/goals.service.js";
 import { addXp, XP } from "../../utils/xp.js";
@@ -27,6 +27,17 @@ export async function createFocusSessionService(
   if (input.durationMinutes > Math.ceil(wallClockMinutes) + 1) {
     throw new BadRequestError("Focused time can't be longer than the session itself.");
   }
+  if (startedMs < now - 24 * 60 * 60000) {
+    throw new BadRequestError("Sessions can only be saved within a day.");
+  }
+  // The same minutes can't be saved twice (that would count the XP twice).
+  // A minute of overlap is allowed for clock differences.
+  const [overlap] = await db
+    .select({ id: focusSessions.id })
+    .from(focusSessions)
+    .where(and(eq(focusSessions.userId, userId), lt(focusSessions.startedAt, new Date(endedMs - 60000)), gt(focusSessions.endedAt, new Date(startedMs + 60000))))
+    .limit(1);
+  if (overlap) throw new ConflictError("This focus time is already saved.");
 
   const xpGained = input.durationMinutes * XP.focusPerMinute;
 

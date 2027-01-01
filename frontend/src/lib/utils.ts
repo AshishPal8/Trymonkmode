@@ -60,6 +60,12 @@ export function addDaysTo(day: string, n: number): string {
 
 /** "2026-10-29T21:47:05" in the browser's local time (no Z), so
  *  `startsWith(getTodayDateString())` matches the user's own day. */
+/** Finished today, or due today and finished: these stay on today's list, ticked. */
+export function isDoneToday(task: { completed: boolean; completedAt?: string; dueDate: string }, today: string): boolean {
+  if (!task.completed) return false;
+  return task.completedAt ? toLocalIsoString(new Date(task.completedAt)).slice(0, 10) === today : task.dueDate === today;
+}
+
 export function toLocalIsoString(date: Date = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}T${p(

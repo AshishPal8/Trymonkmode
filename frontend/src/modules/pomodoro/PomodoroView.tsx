@@ -33,6 +33,7 @@ import {
   BarChart3,
   Zap,
   Maximize2,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,6 +76,9 @@ export function PomodoroView() {
     autoStartBreaks,
     autoStartFocus,
     setAutoStart,
+    sessionTotalSecs,
+    pendingRoom,
+    isStartingRoom,
   } = useFocusStore();
   const { loadModuleData } = useApp();
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -137,7 +141,7 @@ export function PomodoroView() {
     }
   };
 
-  const totalSeconds = durationMins[mode] * 60;
+  const totalSeconds = pendingRoom ? pendingRoom.minutes * 60 : (sessionTotalSecs ?? durationMins[mode] * 60);
   const progressPercent = Math.max(
     0,
     Math.min(
@@ -232,8 +236,21 @@ export function PomodoroView() {
                   </Button>
                 </div>
 
+                {pendingRoom && (
+                  <div className="w-full max-w-md flex items-center gap-3 p-3 rounded-2xl bg-primary/10 border border-primary/25 text-left">
+                    <Users className="w-4 h-4 text-primary shrink-0" />
+                    <p className="flex-1 min-w-0 text-xs text-foreground">
+                      <span className="font-bold">{pendingRoom.minutes} min with {pendingRoom.groupName}.</span>{" "}
+                      Press Start and everyone in the group is told to join.
+                    </p>
+                    <button type="button" onClick={() => resetTimer(false)} className="text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer">
+                      Cancel
+                    </button>
+                  </div>
+                )}
+
                 {/* Phones: length + task on one row */}
-                {mode === "pomodoro" && (
+                {mode === "pomodoro" && !pendingRoom && (
                   <div className="sm:hidden w-full flex items-center gap-2">
                     <div className="w-24 shrink-0">
                       <CustomSelect
@@ -249,7 +266,7 @@ export function PomodoroView() {
                 )}
 
                 {/* Focus Sprint Duration Pills */}
-                {mode === "pomodoro" && (
+                {mode === "pomodoro" && !pendingRoom && (
                   <div className="hidden sm:block w-full max-w-md space-y-2">
                     <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
                       <span className="flex items-center gap-1 font-semibold">
@@ -374,7 +391,8 @@ export function PomodoroView() {
 
                   <Button
                     onClick={() => (isRunning ? pauseTimer() : startTimer())}
-                    className={`px-8 py-3.5 rounded-full text-white text-sm font-bold shadow-md transition transform active:scale-95 cursor-pointer flex items-center gap-2 ${
+                    disabled={isStartingRoom}
+                    className={`px-5 sm:px-8 py-3.5 rounded-full text-white text-sm font-bold shadow-md transition transform active:scale-95 cursor-pointer flex items-center gap-2 ${
                       isRunning
                         ? "bg-[#FF5C39] hover:bg-[#E04B2A]"
                         : "bg-primary hover:bg-primary-hover"
@@ -385,9 +403,10 @@ export function PomodoroView() {
                     ) : (
                       <Play className="w-4 h-4 fill-white" />
                     )}
-                    <span>{isRunning ? "Pause" : "Start Focus"}</span>
+                    <span>{isRunning ? "Pause" : isStartingRoom ? "Starting…" : pendingRoom ? "Start with group" : "Start Focus"}</span>
                   </Button>
 
+                  {!pendingRoom && (
                   <button
                     onClick={() => completeTimerSession()}
                     className="p-3 rounded-full bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer shadow-xs active:scale-95"
@@ -395,6 +414,7 @@ export function PomodoroView() {
                   >
                     <SkipForward className="w-4 h-4" />
                   </button>
+                  )}
                   <button
                     onClick={() => setIsFullscreen(true)}
                     className="p-3 rounded-full bg-muted text-muted-foreground hover:text-foreground transition cursor-pointer shadow-xs active:scale-95"
