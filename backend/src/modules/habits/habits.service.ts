@@ -7,7 +7,7 @@ import {
   scheduleHabitReminder,
   cancelHabitReminder,
 } from "../cron/reminders.cron.js";
-import { addXp, XP } from "../../utils/xp.js";
+import { addXp, removeXp, XP } from "../../utils/xp.js";
 import { scheduleAchievementCheck } from "../achievements/achievement.service.js";
 
 export async function getHabitsService(userId: number) {
@@ -120,6 +120,9 @@ export async function toggleCheckInService(
   if (!isCompleted) {
     await addXp(userId, XP.habitCheckIn);
     scheduleAchievementCheck(userId);
+  } else {
+    // Unticking takes the check-in XP back.
+    await removeXp(userId, XP.habitCheckIn);
   }
 
   return {

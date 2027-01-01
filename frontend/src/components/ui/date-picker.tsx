@@ -75,7 +75,8 @@ export function CustomDatePicker({
 
   return (
     <div className={cn("relative w-full", className)}>
-      <Popover open={open} onOpenChange={setOpen}>
+      {/* modal: without it, a dialog behind this blocks touch scrolling in here */}
+      <Popover modal open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"

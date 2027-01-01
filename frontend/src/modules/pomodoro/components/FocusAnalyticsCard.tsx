@@ -58,23 +58,23 @@ export function FocusAnalyticsCard({
   return (
     <div className="w-full h-full flex flex-col justify-between space-y-6 text-left">
       {/* Top Header */}
-      <div className="flex items-center justify-between gap-3 pb-2 border-b border-border/60">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-primary/10 text-primary dark:bg-primary/20">
+      <div className="flex items-start sm:items-center justify-between gap-3 pb-3 border-b border-border/60">
+        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+          <div className="hidden sm:block p-2 rounded-xl bg-primary/10 text-primary dark:bg-primary/20">
             <BarChart3 className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h2 className="text-base sm:text-lg font-bold text-foreground tracking-tight">
-                7-Day Deep Work Analytics
+                Last 7 days
               </h2>
-              <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1">
+              <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 flex items-center gap-1 whitespace-nowrap">
                 <Flame className="w-3 h-3 text-amber-500 fill-amber-500" />
                 {streak} Day Streak
               </span>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Real-time synchronization across your Monk Mode workspace
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Your focus time, day by day
             </p>
           </div>
         </div>
@@ -87,7 +87,7 @@ export function FocusAnalyticsCard({
           className="rounded-xl border-border hover:bg-muted font-semibold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
         >
           <RotateCcw className="w-3.5 h-3.5 text-primary" />
-          <span>Timer View</span>
+          <span>Timer</span>
         </Button>
       </div>
 
@@ -167,19 +167,19 @@ export function FocusAnalyticsCard({
 
       {/* 7-Day Interactive Bar Chart */}
       <div className="p-4 sm:p-5 rounded-2xl bg-muted/20 border border-border/60 space-y-3">
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex items-center justify-between gap-2 text-xs">
           <span className="font-bold text-foreground flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-primary" />
-            Daily Focus Breakdown (Past 7 Days)
+            Daily focus
           </span>
-          <span className="text-muted-foreground text-[11px]">
+          <span className="text-muted-foreground text-[11px] whitespace-nowrap">
             Goal line:{" "}
             <span className="font-semibold text-foreground">90m</span>
           </span>
         </div>
 
         {/* Graph Columns */}
-        <div className="pt-4 pb-1 grid grid-cols-7 gap-2 sm:gap-3 items-end h-44">
+        <div className="pt-4 pb-1 grid grid-cols-7 gap-1.5 sm:gap-3 items-end h-52">
           {past7Days.map((day) => {
             const heightPercent =
               maxMinutes > 0 ? Math.round((day.minutes / maxMinutes) * 100) : 0;

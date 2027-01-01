@@ -263,6 +263,7 @@ export const useUIStore = create<UIStoreState>((set, get) => ({
                 tags: t.tags || [],
                 subtasks: t.subtasks || [],
                 completed: !!t.completed,
+                completedAt: t.completedAt || undefined,
                 quadrant: t.quadrant || "notUrgent-important",
                 createdAt: t.createdAt
                   ? String(t.createdAt).slice(0, 10)

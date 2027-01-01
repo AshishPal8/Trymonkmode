@@ -44,7 +44,8 @@ export function CustomTimePicker({
 
   return (
     <div className={cn("relative w-full", className)}>
-      <Popover open={open} onOpenChange={setOpen}>
+      {/* modal: without it, a dialog behind this blocks touch scrolling in here */}
+      <Popover modal open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -71,14 +72,14 @@ export function CustomTimePicker({
           <div className="grid grid-cols-2 gap-2 text-center text-xs">
             <div>
               <span className="text-[10px] font-bold text-muted-foreground block mb-1">Hour</span>
-              <div className="max-h-40 overflow-y-auto space-y-1 pr-1 scrollbar-thin">
+              <div className="max-h-40 overflow-y-auto overscroll-contain touch-pan-y space-y-1 pr-1 scrollbar-thin">
                 {hours.map((h) => (
                   <button
                     key={h}
                     type="button"
                     onClick={() => handleHourSelect(h)}
                     className={cn(
-                      "w-full py-1 rounded-lg font-mono text-xs font-bold transition cursor-pointer",
+                      "w-full py-1.5 rounded-lg font-mono text-xs font-bold transition cursor-pointer",
                       currentHour === h
                         ? "bg-primary text-primary-foreground shadow-sm"
                         : "text-foreground hover:bg-muted"
@@ -92,7 +93,7 @@ export function CustomTimePicker({
 
             <div>
               <span className="text-[10px] font-bold text-muted-foreground block mb-1">Minute</span>
-              <div className="max-h-40 overflow-y-auto space-y-1 pr-1 scrollbar-thin">
+              <div className="max-h-40 overflow-y-auto overscroll-contain touch-pan-y space-y-1 pr-1 scrollbar-thin">
                 {minutes.map((m) => (
                   <button
                     key={m}

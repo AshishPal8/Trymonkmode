@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useApp } from "@/lib/store";
-import { formatDatePretty, getTodayDateString } from "@/lib/utils";
+import { formatDatePretty, getTodayDateString, isDoneToday, triggerCelebrationConfetti } from "@/lib/utils";
 import { ModuleContainer } from "@/components/layout/ModuleContainer";
 import { Sparkles } from "lucide-react";
 
@@ -21,6 +21,7 @@ import { HabitsCard } from "./today/HabitsCard";
 import { SleepCard, StepsCard, WaterCard } from "./today/BodyCards";
 import { PinnedGoalCard, pickDashboardGoal } from "./today/PinnedGoalCard";
 import { useBodyDay } from "./today/useBodyDay";
+import { UpgradeCard } from "./today/UpgradeCard";
 import { QuestsCard } from "./today/QuestsCard";
 
 export function DashboardView() {
@@ -56,10 +57,7 @@ export function DashboardView() {
   const todayPendingTasks = tasks.filter(
     (t) => !t.completed && t.dueDate <= todayStr,
   );
-  // Today's tasks that are done (due today and ticked).
-  const todayDoneCount = tasks.filter(
-    (t) => t.completed && t.dueDate === todayStr,
-  ).length;
+  const todayDoneCount = tasks.filter((t) => isDoneToday(t, todayStr)).length;
   const todayTotal = todayDoneCount + todayPendingTasks.length;
   // Streak from real activity.
   const streak = analyticsData?.streak ?? user.streak ?? 0;
@@ -81,6 +79,28 @@ export function DashboardView() {
     body.data.sleepMinutes / bodyGoals.sleepGoalMinutes,
   ].filter((p): p is number => p !== null);
   const dayPercent = Math.round((parts.reduce((sum, p) => sum + Math.min(1, p), 0) / parts.length) * 100);
+
+  // The whole day at 100%: celebrate once a day.
+  useEffect(() => {
+    if (dayPercent < 100) return;
+    const key = "trymonk_day_done";
+    try {
+      if (localStorage.getItem(key) === todayStr) return;
+      localStorage.setItem(key, todayStr);
+    } catch {}
+    triggerCelebrationConfetti();
+  }, [dayPercent, todayStr]);
+
+  // Ticking the last open task or habit of the day also gets confetti.
+  const tickTask = (id: string) => {
+    if (todayPendingTasks.length === 1 && todayPendingTasks[0].id === id) triggerCelebrationConfetti();
+    toggleTask(id);
+  };
+  const tickHabit = (id: string, day: string) => {
+    const open = todayHabits.filter((h) => !h.completedDates.includes(todayStr));
+    if (open.length === 1 && open[0].id === id) triggerCelebrationConfetti();
+    toggleHabitForDate(id, day);
+  };
 
   const left = [
     todayPendingTasks.length && `${todayPendingTasks.length} ${todayPendingTasks.length === 1 ? "task" : "tasks"}`,
@@ -125,12 +145,17 @@ export function DashboardView() {
       {/* TODAY: everything can be ticked right here */}
       {activeTab === "overview" && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 animate-fadeIn">
+          {user.planTier === "free" && (
+            <div className="lg:hidden md:col-span-2">
+              <UpgradeCard />
+            </div>
+          )}
           {/* Today's priorities, calendar and AI tip */}
           <div className="md:col-span-2 xl:col-span-3 empty:hidden">
             <DailyBriefingCard taskCount={tasks.filter((t) => !t.completed).length} />
           </div>
-          <TasksCard tasks={tasks} today={todayStr} onToggle={toggleTask} onAdd={addTodayTask} onOpen={setActiveModule} />
-          <HabitsCard habits={habits} today={todayStr} onToggle={toggleHabitForDate} onOpen={setActiveModule} />
+          <TasksCard tasks={tasks} today={todayStr} onToggle={tickTask} onAdd={addTodayTask} onOpen={setActiveModule} />
+          <HabitsCard habits={habits} today={todayStr} onToggle={tickHabit} onOpen={setActiveModule} />
           <PinnedGoalCard goal={pickDashboardGoal(goals)} onToggleMilestone={toggleGoalMilestone} onOpen={setActiveModule} />
           <WaterCard
             glasses={body.data.waterGlasses}

@@ -46,6 +46,17 @@ export async function runAiFeature<T>(
   } catch (err) {
     const failed = err instanceof AiCallFailed ? err : null;
     const cause = failed?.cause ?? (err as Error);
+    if (failed?.charge) {
+      // Stopped by the user: the call happened, so the credits stay used.
+      await finishUsage(usageId, config, {
+        ok: true,
+        inputTokens: failed.inputTokens,
+        outputTokens: failed.outputTokens,
+        latencyMs: Date.now() - started,
+        error: "stopped by user",
+      }).catch(() => {});
+      throw cause;
+    }
     await finishUsage(usageId, config, {
       ok: false,
       inputTokens: failed?.inputTokens ?? 0,

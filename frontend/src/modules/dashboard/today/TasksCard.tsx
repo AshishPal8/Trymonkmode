@@ -5,6 +5,8 @@ import { ListChecks, Plus } from "lucide-react";
 import type { ActiveModuleId, TaskItem } from "@/lib/types";
 import { TodayCard } from "./TodayCard";
 import { priorityColor } from "@/components/tasks/PriorityPicker";
+import { useFlipList } from "@/hooks/useFlipList";
+import { isDoneToday } from "@/lib/utils";
 import { CheckCircle } from "@/components/ui/check-circle";
 
 const RANK: Record<string, number> = { P1: 0, P2: 1, P3: 2, P4: 3 };
@@ -25,11 +27,15 @@ export function TasksCard({
   onOpen: (module: ActiveModuleId) => void;
 }) {
   const [title, setTitle] = useState("");
+  const listRef = useFlipList<HTMLUListElement>();
   const open = tasks
     .filter((t) => !t.completed && t.dueDate <= today)
     .sort((a, b) => (RANK[a.priority] ?? 9) - (RANK[b.priority] ?? 9) || a.dueDate.localeCompare(b.dueDate));
-  const done = tasks.filter((t) => t.completed && t.dueDate === today);
-  const list = [...open, ...done].slice(0, SHOWN);
+  // Done ones stay, ticked, at the bottom (latest first).
+  const done = tasks
+    .filter((t) => isDoneToday(t, today))
+    .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
+  const list = [...open.slice(0, SHOWN), ...done.slice(0, SHOWN)];
   const hidden = open.length + done.length - list.length;
 
   const submit = (e: React.FormEvent) => {
@@ -42,9 +48,9 @@ export function TasksCard({
   return (
     <TodayCard icon={<ListChecks className="w-4 h-4" />} title="Today's tasks" meta={`${done.length} of ${open.length + done.length}`}>
       {list.length === 0 && <p className="text-xs text-muted-foreground py-1">Nothing due today. Add one below.</p>}
-      <ul className="space-y-0.5">
+      <ul ref={listRef} className="relative space-y-0.5">
         {list.map((t) => (
-          <li key={t.id}>
+          <li key={t.id} data-flip={t.id}>
             <button
               type="button"
               onClick={() => onToggle(t.id)}

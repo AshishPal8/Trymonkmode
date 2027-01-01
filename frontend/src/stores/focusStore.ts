@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 import { createEncryptedStorage } from "@/lib/encryptedStorage";
 import { FocusSession } from "@/lib/types";
 import { soundFX, triggerCelebrationConfetti, getTodayDateString, toLocalIsoString } from "@/lib/utils";
-import { focusApi } from "@/lib/api";
+import { apiErrorMessage, focusApi, groupsApi } from "@/lib/api";
 import { toast } from "@/components/ui/toast";
 import { triggerTimerCompletionAlert, AmbientSoundType } from "@/lib/audio";
 import { useUserStore } from "./userStore";
@@ -19,6 +19,12 @@ export interface DayFocusStat {
   minutes: number;
   sessionsCount: number;
   isToday: boolean;
+}
+
+export interface PendingRoom {
+  groupId: number;
+  groupName: string;
+  minutes: number;
 }
 
 export interface FocusStoreState {
@@ -49,6 +55,10 @@ export interface FocusStoreState {
   pausedTimeLeft: number;        // Remaining seconds when paused
   sessionStartTime: number | null; // Epoch timestamp ms when current session began
   sessionTotalSecs: number | null; // Planned length of the current session, fixed at start
+
+  /** A group session picked but not started: Start begins it and tells the group. */
+  pendingRoom: PendingRoom | null;
+  isStartingRoom: boolean;
 
   // Stopwatch Persistent State
   isStopwatchRunning: boolean;
@@ -96,6 +106,8 @@ export interface FocusStoreState {
   saveCurrentFocus: (completed: boolean) => boolean;
   /** Logs a session locally and saves it on the server. Skips anything under 1 minute. */
   saveSession: (session: SessionToSave) => boolean;
+  /** Sets the timer up for a group session without starting it. */
+  prepareRoom: (room: PendingRoom) => void;
   /** Joins a group's shared timer: a focus session that ends at `endsAtMs`. */
   startRoomTimer: (endsAtMs: number) => void;
 
@@ -225,6 +237,8 @@ export const useFocusStore = create<FocusStoreState>()(
       pausedTimeLeft: 25 * 60,
       sessionStartTime: null,
       sessionTotalSecs: null,
+      pendingRoom: null,
+      isStartingRoom: false,
 
       isStopwatchRunning: false,
       stopwatchStartTime: null,
@@ -243,6 +257,7 @@ export const useFocusStore = create<FocusStoreState>()(
         syncPresence(null, get().saveCurrentFocus(false));
         set({
           mode: newMode,
+          pendingRoom: null,
           isRunning: false,
           targetEndTime: null,
           sessionStartTime: null,
@@ -277,7 +292,7 @@ export const useFocusStore = create<FocusStoreState>()(
         set((state) => ({
           durationMins: { ...state.durationMins, pomodoro: mins },
           ...(mode === 'pomodoro' && !isRunning
-            ? { pausedTimeLeft: mins * 60, targetEndTime: null }
+            ? { pausedTimeLeft: mins * 60, targetEndTime: null, pendingRoom: null }
             : {}),
         }));
       },
@@ -300,6 +315,22 @@ export const useFocusStore = create<FocusStoreState>()(
       startTimer: () => {
         const { isRunning, pausedTimeLeft, durationMins, mode, sessionStartTime } = get();
         if (isRunning) return;
+
+        // A group session starts on the server first, which also tells the members.
+        const room = get().pendingRoom;
+        if (room) {
+          if (get().isStartingRoom) return;
+          set({ isStartingRoom: true });
+          groupsApi
+            .startRoom(room.groupId, room.minutes)
+            .then((res) => {
+              get().startRoomTimer(new Date(res.data.data.endsAt).getTime());
+              toast.success(`Started! Everyone in ${room.groupName} has been told.`);
+            })
+            .catch((err) => toast.error(apiErrorMessage(err, "Couldn't start the group session.")))
+            .finally(() => set({ isStartingRoom: false }));
+          return;
+        }
 
         const secondsToRun = pausedTimeLeft > 0 ? pausedTimeLeft : durationMins[mode] * 60;
         const targetEndTime = Date.now() + secondsToRun * 1000;
@@ -336,6 +367,7 @@ export const useFocusStore = create<FocusStoreState>()(
 
         set({
           isRunning: false,
+          pendingRoom: null,
           targetEndTime: null,
           sessionStartTime: null,
           sessionTotalSecs: null,
@@ -510,6 +542,11 @@ export const useFocusStore = create<FocusStoreState>()(
         return true;
       },
 
+      prepareRoom: (room) => {
+        get().setMode('pomodoro'); // stops and saves anything already running
+        set({ activeTab: 'pomodoro', pendingRoom: room, pausedTimeLeft: room.minutes * 60 });
+      },
+
       startRoomTimer: (endsAtMs) => {
         get().saveCurrentFocus(false); // keep anything already focused
         const secs = Math.max(60, Math.round((endsAtMs - Date.now()) / 1000));
@@ -517,6 +554,7 @@ export const useFocusStore = create<FocusStoreState>()(
         set({
           activeTab: 'pomodoro',
           mode: 'pomodoro',
+          pendingRoom: null,
           isRunning: true,
           targetEndTime: endsAtMs,
           sessionStartTime: Date.now(),
@@ -551,6 +589,13 @@ export const useFocusStore = create<FocusStoreState>()(
     {
       name: "trymonk_focus_store",
       storage: createEncryptedStorage(),
+      // A picked-but-not-started group session doesn't survive a reload.
+      partialize: (s) => ({
+        ...s,
+        pendingRoom: null,
+        isStartingRoom: false,
+        ...(s.pendingRoom ? { pausedTimeLeft: s.durationMins.pomodoro * 60 } : {}),
+      }),
     },
   ),
 );

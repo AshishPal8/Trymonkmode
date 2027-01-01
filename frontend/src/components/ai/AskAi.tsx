@@ -105,6 +105,8 @@ export function AskAi({ topic, placeholder, suggestions = [], renderRef, classNa
     } catch (err) {
       if (controller.signal.aborted) {
         patchLast((m) => (m.text ? m : { ...m, text: "Stopped.", failed: true }));
+        // A stopped answer still uses its credits: show the new balance.
+        loadMe(true);
       } else {
         patchLast((m) => ({ ...m, text: apiErrorMessage(err, (err as Error)?.message || "AI couldn't answer. Try again."), failed: true }));
       }
@@ -195,7 +197,7 @@ export function AskAi({ topic, placeholder, suggestions = [], renderRef, classNa
             className="flex-1 min-w-0 resize-none bg-transparent py-1 text-[13px] text-foreground placeholder:text-muted-foreground focus:outline-none max-h-24 field-sizing-content"
           />
           {busy ? (
-            <button type="button" onClick={() => stop.current?.abort()} aria-label="Stop" className="mb-0.5 p-1.5 rounded-lg bg-muted text-foreground cursor-pointer">
+            <button type="button" onClick={() => stop.current?.abort()} aria-label="Stop (credits are still used)" title="Stop (credits are still used)" className="mb-0.5 p-1.5 rounded-lg bg-muted text-foreground cursor-pointer">
               <Square className="w-3.5 h-3.5 fill-current" />
             </button>
           ) : (

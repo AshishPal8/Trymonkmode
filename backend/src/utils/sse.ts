@@ -16,14 +16,21 @@ export type Sse = {
   readonly open: boolean;
 };
 
-export function createSse(_req: Request, res: Response): Sse {
+export function createSse(req: Request, res: Response): Sse {
   const abort = new AbortController();
   let open = false;
   let ping: ReturnType<typeof setInterval> | undefined;
-  res.on("close", () => {
+  // The user left: stop the AI call. Node fires "close" on the response; Bun
+  // doesn't, but both close the socket. (Not req "close": Node fires that as
+  // soon as the body has been read.)
+  const gone = () => {
     clearInterval(ping);
-    if (!res.writableEnded) abort.abort();
-  });
+    if (!res.writableEnded && !abort.signal.aborted) abort.abort();
+  };
+  res.on("close", gone);
+  req.socket?.once("close", gone);
+  // Kept-alive sockets serve more requests: don't leave the listener behind.
+  res.once("finish", () => req.socket?.off("close", gone));
 
   const start = () => {
     if (open) return;

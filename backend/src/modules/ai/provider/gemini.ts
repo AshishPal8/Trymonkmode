@@ -50,6 +50,8 @@ export class AiCallFailed extends Error {
     readonly cause: Error,
     readonly inputTokens: number,
     readonly outputTokens: number,
+    /** The user stopped it after we paid for the call: their credits are still used. */
+    readonly charge = false,
   ) {
     super(cause.message);
   }
@@ -251,38 +253,51 @@ export type StreamOptions = AiCallOptions & {
 async function streamOnce(opts: StreamOptions, model: string, onText: (piece: string) => void, json?: { schema: unknown }) {
   const started = Date.now();
   const isGemini3 = model.startsWith("gemini-3");
-  const stream = await getClient().models.generateContentStream({
-    model,
-    contents: opts.contents ?? opts.prompt,
-    config: {
-      systemInstruction: opts.system,
-      maxOutputTokens: opts.maxOutputTokens ?? 2048,
-      temperature: opts.temperature,
-      ...(isGemini3 ? { thinkingConfig: { thinkingLevel: THINKING_LEVEL[opts.thinking ?? "low"] } } : {}),
-      ...(json ? { responseMimeType: "application/json", responseJsonSchema: json.schema } : {}),
-      abortSignal: opts.signal,
-      httpOptions: { timeout: STREAM_TIMEOUT_MS },
-    },
-  });
 
   let text = "";
   let inputTokens = 0;
   let outputTokens = 0;
   let finish: string | undefined;
   let blocked = false;
-  for await (const chunk of stream) {
-    const usage = chunk.usageMetadata;
-    if (usage) {
-      inputTokens = usage.promptTokenCount ?? inputTokens;
-      outputTokens = (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) || outputTokens;
+  // The SDK timeout only covers connecting; this one covers the whole answer,
+  // so a stream that stalls can't hold the request (and credits) forever.
+  const timeout = AbortSignal.timeout(STREAM_TIMEOUT_MS);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
+  try {
+    const stream = await getClient().models.generateContentStream({
+      model,
+      contents: opts.contents ?? opts.prompt,
+      config: {
+        systemInstruction: opts.system,
+        maxOutputTokens: opts.maxOutputTokens ?? 2048,
+        temperature: opts.temperature,
+        ...(isGemini3 ? { thinkingConfig: { thinkingLevel: THINKING_LEVEL[opts.thinking ?? "low"] } } : {}),
+        ...(json ? { responseMimeType: "application/json", responseJsonSchema: json.schema } : {}),
+        abortSignal: signal,
+        httpOptions: { timeout: STREAM_TIMEOUT_MS },
+      },
+    });
+    for await (const chunk of stream) {
+      const usage = chunk.usageMetadata;
+      if (usage) {
+        inputTokens = usage.promptTokenCount ?? inputTokens;
+        outputTokens = (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) || outputTokens;
+      }
+      if (chunk.promptFeedback?.blockReason) blocked = true;
+      finish = chunk.candidates?.[0]?.finishReason ?? finish;
+      const piece = chunk.text;
+      if (piece) {
+        text += piece;
+        onText(piece);
+      }
     }
-    if (chunk.promptFeedback?.blockReason) blocked = true;
-    finish = chunk.candidates?.[0]?.finishReason ?? finish;
-    const piece = chunk.text;
-    if (piece) {
-      text += piece;
-      onText(piece);
-    }
+  } catch (err) {
+    // Closing the page mid-answer still used the model, so it isn't free
+    // (otherwise "read, then cancel" would get answers for nothing).
+    if (opts.signal?.aborted) throw new AiCallFailed(new AiUnavailableError("Stopped."), inputTokens, outputTokens, true);
+    // Too slow: the user isn't charged.
+    if (timeout.aborted) throw new AiCallFailed(new AiUnavailableError("AI took too long. Please try again."), inputTokens, outputTokens);
+    throw err;
   }
   const fail = (err: Error) => new AiCallFailed(err, inputTokens, outputTokens);
   if (blocked || (finish && BLOCKED.has(finish))) throw fail(new BadRequestError("AI couldn't help with that. Try rewording it."));
@@ -366,7 +381,9 @@ export async function streamJson<S extends z.ZodType>(
     return { data: result.data, model, ...spent, latencyMs: result.latencyMs };
   } catch (err) {
     const appErr = toAppError(err);
-    if (appErr instanceof AiCallFailed) throw new AiCallFailed(appErr.cause, spent.inputTokens, spent.outputTokens);
+    if (appErr instanceof AiCallFailed) {
+      throw new AiCallFailed(appErr.cause, spent.inputTokens + appErr.inputTokens, spent.outputTokens + appErr.outputTokens, appErr.charge);
+    }
     throw appErr;
   }
 }

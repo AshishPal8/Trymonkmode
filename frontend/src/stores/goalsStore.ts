@@ -47,6 +47,9 @@ export function toGoalItem(g: any): GoalItem {
   };
 }
 
+const reached100 = (before: GoalItem | undefined, after: GoalItem) =>
+  !!before && before.progress < 100 && after.progress >= 100;
+
 export interface GoalsStoreState {
   goals: GoalItem[];
   isLoadingGoals: boolean;
@@ -92,7 +95,11 @@ export const useGoalsStore = create<GoalsStoreState>()((set, get) => {
     refreshGoal: async (id) => {
       try {
         const res = await goalsApi.getGoal(Number(id));
-        if (res?.data?.data) replace(toGoalItem(res.data.data));
+        if (!res?.data?.data) return;
+        const before = get().goals.find((g) => g.id === id);
+        const goal = toGoalItem(res.data.data);
+        replace(goal);
+        if (reached100(before, goal)) triggerCelebrationConfetti();
       } catch {
         // ignore
       }
@@ -125,8 +132,9 @@ export const useGoalsStore = create<GoalsStoreState>()((set, get) => {
         const res = await goalsApi.updateGoal(Number(id), updates);
         const goal = toGoalItem(res.data.data);
         replace(goal);
-        if (updates.status === "done" && before?.status !== "done") {
-          triggerCelebrationConfetti();
+        const finished = updates.status === "done" && before?.status !== "done";
+        if (finished || reached100(before, goal)) triggerCelebrationConfetti();
+        if (finished) {
           useUserStore.getState().addXP(100);
           toast.success("Goal completed! +100 XP 🏆");
         }

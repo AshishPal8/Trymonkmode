@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Caveat, Kalam } from "next/font/google";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -24,6 +24,13 @@ const kalam = Kalam({
   subsets: ["latin"],
   weight: ["300", "400", "700"],
 });
+
+// The page shrinks when the phone keyboard opens, instead of being pushed off screen.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  interactiveWidget: "resizes-content",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://trymonkmode.in"),

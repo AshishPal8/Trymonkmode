@@ -393,3 +393,10 @@ img, svg, picture, video, canvas, [data-nimg], [data-next-image] {
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-in { animation: none; }
 }
+
+/* iOS zooms the page (and it slides sideways) when a field under 16px is focused. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 1023px) {
+    input[class*="text-xs"], input[class*="text-sm"], textarea { font-size: 16px; }
+  }
+}

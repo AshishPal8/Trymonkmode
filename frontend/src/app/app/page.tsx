@@ -38,11 +38,24 @@ import { notificationsApi } from "@/lib/api";
 import { INBOX_REFRESH_EVENT } from "@/components/navigation/NotificationBell";
 import type { ActiveModuleId } from "@/lib/types";
 import { soundFX } from "@/lib/utils";
+import { useMobileViewport } from "@/hooks/useMobileViewport";
 import { toast } from "@/components/ui/toast";
 import { Bell, X as CloseIcon } from "lucide-react";
 import { UpgradeModal } from "@/components/billing/UpgradeModal";
 import { DailyPlannerModal } from "@/components/ai/DailyPlannerModal";
 import { useBillingStore } from "@/stores/billingStore";
+
+// "Maybe later" on the push banner hides it for a week.
+const PUSH_SNOOZE_KEY = "trymonk_push_snoozed_until";
+const PUSH_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+
+function isPushSnoozed() {
+  try {
+    return Number(localStorage.getItem(PUSH_SNOOZE_KEY) || 0) > Date.now();
+  } catch {
+    return false;
+  }
+}
 
 const NOTIFICATION_MODULES = new Set<string>(["tasks", "calendar", "habits", "leaderboard", "challenges", "groups", "pomodoro"]);
 
@@ -55,6 +68,8 @@ function MainAppShell() {
     loadModuleData,
     user,
   } = useApp();
+
+  useMobileViewport();
 
   // Paint the app in the user's accent colour (Pro); the public pages stay blue.
   const accent = user.accent ?? DEFAULT_ACCENT;
@@ -100,11 +115,19 @@ function MainAppShell() {
       typeof window !== "undefined" &&
       "Notification" in window &&
       Notification.permission === "default" &&
-      user.notificationsEnabled !== false
+      user.notificationsEnabled !== false &&
+      !isPushSnoozed()
     ) {
       setShowNotificationBanner(true);
     }
   }, [isAuthenticated, user.notificationsEnabled]);
+
+  const snoozeNotificationBanner = () => {
+    try {
+      localStorage.setItem(PUSH_SNOOZE_KEY, String(Date.now() + PUSH_SNOOZE_MS));
+    } catch {}
+    setShowNotificationBanner(false);
+  };
 
   const handleEnableNotifications = async () => {
     try {
@@ -115,7 +138,8 @@ function MainAppShell() {
     } catch {
       toast.error("Could not register notifications.");
     } finally {
-      setShowNotificationBanner(false);
+      // Once allowed the banner never comes back; if they closed the browser's prompt, wait a week.
+      snoozeNotificationBanner();
     }
   };
 
@@ -272,7 +296,7 @@ function MainAppShell() {
             <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
               <button
                 type="button"
-                onClick={() => setShowNotificationBanner(false)}
+                onClick={snoozeNotificationBanner}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-foreground transition cursor-pointer"
               >
                 Maybe Later

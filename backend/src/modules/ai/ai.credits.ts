@@ -17,7 +17,8 @@ import { isPaidTier } from "../billing/billing.plans.js";
 import { estimateCostMicroUsd, getAiConfig, type AiConfig } from "./ai.config.js";
 
 /** A pending row older than this is a crashed call: it stops holding credits. */
-const PENDING_HOLD_MS = 2 * 60 * 1000;
+// Long enough for a streamed answer with one retry (2 × 90s timeout).
+const PENDING_HOLD_MS = 5 * 60 * 1000;
 const LOCK_NAMESPACE = 7311; // any fixed number; keeps our advisory locks apart from others
 
 const IST_OFFSET = "+05:30";

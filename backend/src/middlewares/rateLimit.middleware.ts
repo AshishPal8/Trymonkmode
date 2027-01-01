@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { Request, RequestHandler } from "express";
 import { rateLimit, ipKeyGenerator, type Options } from "express-rate-limit";
 import { verifyAccessToken } from "../utils/jwt.js";
 
@@ -131,8 +131,16 @@ export const webhookLimiter = limiter("webhook", {
 /** Friend requests, invites, groups, focus rooms. */
 export const socialLimiter = limiter("social", { windowMs: 60 * MINUTE, limit: 40 });
 
-/** AI calls cost real money: a tight per-user limit on top of credits. */
-export const aiLimiter = limiter("ai", { windowMs: MINUTE, limit: 10 });
+const aiPerMinute = limiter("ai", { windowMs: MINUTE, limit: 10 });
+/**
+ * Failed calls give credits back, but we still pay Gemini for them. This daily
+ * cap stops a script from looping on calls that fail on purpose.
+ */
+const aiPerDay = limiter("ai-day", { windowMs: 24 * 60 * MINUTE, limit: 150 });
+
+/** AI calls cost real money: tight per-user limits on top of credits. */
+export const aiLimiter: RequestHandler = (req, res, next) =>
+  aiPerMinute(req, res, (err?: unknown) => (err ? next(err) : aiPerDay(req, res, next)));
 
 /** Data exports read everything: a few per hour is plenty. */
 export const exportLimiter = limiter("export", { windowMs: 60 * MINUTE, limit: 10 });

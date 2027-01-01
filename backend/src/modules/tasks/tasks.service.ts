@@ -10,7 +10,7 @@ import {
   cancelTaskReminder,
 } from "../cron/reminders.cron.js";
 import { resolveGoalLink } from "../goals/goals.service.js";
-import { addXp, XP } from "../../utils/xp.js";
+import { addXp, creationsEarningXp, removeXp, XP } from "../../utils/xp.js";
 import { scheduleAchievementCheck } from "../achievements/achievement.service.js";
 
 export async function getTasksService(
@@ -63,7 +63,7 @@ export async function createTaskService(
     })
     .returning();
 
-  await addXp(userId, XP.taskCreated);
+  await addXp(userId, XP.taskCreated * (await creationsEarningXp("tasks", userId, 1)));
 
   // Instantly schedule in-memory reminder if dueTime is provided
   if (created.dueTime) {
@@ -158,8 +158,10 @@ export async function toggleTaskService(userId: number, taskId: number) {
     scheduleAchievementCheck(userId);
     nextTask = await spawnNextOccurrence(updated);
     unblocked = await tasksUnblockedBy(userId, taskId);
-  } else if (updated.dueTime) {
-    scheduleTaskReminder(updated).catch(() => {});
+  } else {
+    // Undoing "done" takes the XP back, so done/undo/done can't farm XP.
+    await removeXp(userId, XP.taskCompleted);
+    if (updated.dueTime) scheduleTaskReminder(updated).catch(() => {});
   }
 
   return { task: updated, xpGained: nextCompleted ? 25 : 0, nextTask, unblocked };
@@ -233,7 +235,7 @@ export async function bulkTasksService(userId: number, input: BulkTasksInput, cl
     return { created, scheduled };
   });
 
-  if (created.length) await addXp(userId, XP.taskCreated * created.length);
+  if (created.length) await addXp(userId, XP.taskCreated * (await creationsEarningXp("tasks", userId, created.length)));
   for (const task of [...created, ...scheduled]) {
     if (task.dueTime && !task.completed) scheduleTaskReminder(task, clientTz).catch(() => {});
   }
